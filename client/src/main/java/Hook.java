@@ -18,7 +18,7 @@ final class Hook {
     static boolean off(JsonObject o,String name) {
         return !o.has(name) || new JsonPrimitive(false).equals(o.get(name));
     }
-    record Request(String key,boolean post,boolean shell,JsonObject tool,JsonObject message,String label) {
+    record Request(String key,boolean post,boolean shell,JsonObject tool,JsonObject message) {
         String decision(String action) {
             if (post) return "";
             JsonObject decision=new JsonObject();
@@ -29,7 +29,12 @@ final class Hook {
                     decision.addProperty("message","The user denied this command on their watch.");
                 } else return "";
             } else {
-                if (!action.equals("accept")) return "";
+                var options=tool.getAsJsonArray("questions").get(0).getAsJsonObject().getAsJsonArray("options");
+                String label=null;
+                for (int i=0;i<options.size();i++) {
+                    if (action.equals("pick-"+i)) label=str(options.get(i).getAsJsonObject(),"label");
+                }
+                if (label==null) return "";
                 JsonObject answers=new JsonObject();
                 answers.addProperty(str(message,"question"),label);
                 var input=tool.deepCopy();
@@ -58,7 +63,6 @@ final class Hook {
         var identity=new JsonArray();
         identity.add(session); identity.add(type);
         boolean shell=type.equals("Bash") || type.equals("PowerShell");
-        String label="";
         if (shell) {
             String command=str(tool,"command");
             identity.add(command);
@@ -74,24 +78,34 @@ final class Hook {
             String question=str(q,"question");
             identity.add(question);
             var options=q.getAsJsonArray("options");
-            if (options.size()<2 || question.isBlank() || question.length()>150 || !off(q,"multiSelect")) return null;
+            if (options.size()<2 || question.isBlank() || !off(q,"multiSelect")) return null;
+            var choices=new JsonArray();
+            var seen=new HashSet<String>();
             for (var item:options) {
                 var option=item.getAsJsonObject();
                 String text=str(option,"label"); identity.add(text);
                 if (option.has("preview")) return null;
                 var match=RECOMMENDED.matcher(text);
-                if (!match.find()) continue;
-                if (!label.isEmpty()) return null;
-                label=text;
-                String suggestion=text.substring(0,match.start()).trim(), description=str(option,"description");
-                if (suggestion.isBlank() || suggestion.length()>26 || description.length()>160) return null;
-                msg.addProperty("question",question); msg.addProperty("suggestion",suggestion);
-                msg.addProperty("description",description);
+                boolean recommended=match.find();
+                String display=(recommended ? text.substring(0,match.start()) : text).strip();
+                if (display.isBlank() || !seen.add(display)) return null;
+                var choice=new JsonObject();
+                choice.addProperty("label",display);
+                if (recommended) choice.addProperty("recommended",true);
+                String description=str(option,"description");
+                if (!description.isBlank()) choice.addProperty("description",description);
+                choices.add(choice);
             }
-            if (label.isEmpty()) return null;
+            msg.addProperty("question",question);
+            msg.add("options",choices);
+            // Reserve room for ID, deadline and encryption in the 3500-character packet.
+            if (msg.toString().getBytes(UTF_8).length>2500) {
+                for (var choice:choices) choice.getAsJsonObject().remove("description");
+                if (msg.toString().getBytes(UTF_8).length>2500) return null;
+            }
         } else return null;
         String key=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(identity.toString().getBytes(UTF_8)));
-        return new Request(key,post,shell,tool,msg,label);
+        return new Request(key,post,shell,tool,msg);
     }
     static String run(String json,CloudRelay relay) throws Exception {
         var request=parse(json);

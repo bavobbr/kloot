@@ -7,7 +7,7 @@ public class Kloot {
     static final Path HOME = WINDOWS ? Path.of(System.getenv("LOCALAPPDATA"),"Android","Kloot")
         : Path.of(System.getProperty("user.home"),".config","kloot");
     static final String SAMPLE = """
-        {"question":"Which theme?","suggestion":"Use dark mode","project":"Kloot test"}
+        {"question":"Which theme?","options":[{"label":"Dark","recommended":true},{"label":"Light"}],"project":"Kloot test"}
         """;
     public static void main(String[] args) {
         String mode = args.length == 0 ? "--hook" : args[0];
@@ -30,7 +30,7 @@ public class Kloot {
                     String result;
                     try(var relay=new CloudRelay()){ result=relay.send(SAMPLE,null,UUID.randomUUID().toString()); }
                     System.out.println("Kloot: "+result);
-                    if (!result.equals("accept") && !result.equals("defer")) System.exit(1);
+                    if (!result.equals("pick-0") && !result.equals("pick-1") && !result.equals("defer")) System.exit(1);
                 }
                 default -> throw new IllegalArgumentException("Expected --pair, --install, --self-test, --hook or --test");
             }

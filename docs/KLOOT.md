@@ -4,6 +4,12 @@ The same Java 21 client handles Claude Code questions, Bash and PowerShell reque
 
 Notifications contain only a generic Review action. Unlock the watch and tap Review to see the computer, question or command and choose a response. All replies require an unlocked watch.
 
+## Choosing an answer
+
+Tap **Review** and scroll through all listed answers in Claude’s order. Green buttons marked **Recommended** indicate Claude’s suggestions. With no recommendation, all answers have the same neutral styling. Tap any option to send it immediately, or **On laptop** to type a custom answer there.
+
+Kloot includes descriptions when they fit. It never drops individual choices. If the question and labels together are too large, or a request has previews, ambiguous duplicate labels, multiple questions or multiple selections, use Claude Code directly. Update the watch before upgrading the desktop clients.
+
 ## Relay account
 
 Use a dedicated Firebase project. The client always requests a short-lived access token for `kloot-relay@PROJECT_ID.iam.gserviceaccount.com` through the Google Cloud CLI. Both the HTTP client and Firestore listener use that identity. Failure to mint a token leaves the request on the computer.
@@ -65,7 +71,7 @@ To revert to per-hook Java, run `java -jar kloot.jar --standalone` from the new 
 ## Operation
 
 - Each computer generates its own random ID and key. Pairing uses ADB once. Do not copy client.properties to another computer. Keep it private in ~/.config/kloot on Linux or %LOCALAPPDATA%\Android\Kloot on Windows. Do not place this directory inside a shared project.
-- Kloot uses PermissionRequest for one recommended single-choice question or an individual Bash or PowerShell permission prompt. Only an explicit watch reply makes a decision. Commands require review inside Kloot. At most 64 printable ASCII characters are allowed for a command and 120 for its directory. Background, sandbox override, unknown execution options, multiline commands, several shell operators and common secret patterns stay on the desktop. Filters cannot detect every sensitive argument. Check the computer name, directory and command.
+- Kloot uses PermissionRequest for one single-choice question or an individual Bash or PowerShell permission prompt. Only an explicit watch reply makes a decision. Commands require review inside Kloot. At most 64 printable ASCII characters are allowed for a command and 120 for its directory. Background, sandbox override, unknown execution options, multiline commands, several shell operators and common secret patterns stay on the desktop. Filters cannot detect every sensitive argument. Check the computer name, directory and command.
 - The watch holds separate alerts. Open the matching notification to review each request. The desktop subscribes to one private reply path before sending a 45-second push. The watch encrypts the reply under that computer's key. Consumed replies are deleted on a best-effort basis. Late or interrupted deliveries can leave encrypted documents behind.
 - PostToolUse and PostToolUseFailure dismiss matching alerts. PermissionRequest omits the tool ID, so identical overlapping requests in a single session share a marker. A duplicate stays on the desktop. A command may only report completion when it finishes. If no completion arrives, the watch alert expires.
 - To disable hooks, remove the Kloot JAR entries from PermissionRequest, PostToolUse and PostToolUseFailure in ~/.claude/settings.json and restart Claude Code. The installer stores settings backups alongside client.properties. Review other settings changes before restoring a backup.

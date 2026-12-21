@@ -5,6 +5,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -52,7 +55,7 @@ private fun Inbox() {
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         key(current?.tag) {
         Column(Modifier.fillMaxWidth(.77f).verticalScroll(rememberScrollState())
-            .padding(vertical = if (current?.command == true) 44.dp else 18.dp),
+            .padding(vertical = if (current != null) 44.dp else 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
 
@@ -85,12 +88,30 @@ private fun Inbox() {
             Text(q?.getString("question") ?: "No pending questions", color = Color.White, fontSize = 16.sp,
                 textAlign = TextAlign.Center)
             if (q != null) {
-                q.optString("description").takeIf { it.isNotBlank() }?.let {
-                    Text(it, color = Color.LightGray, fontSize = 13.sp, textAlign = TextAlign.Center)
-                }
-                Button(onClick = { reply("accept") }, modifier = Modifier.fillMaxWidth().height(48.dp),
-                    colors = ButtonDefaults.buttonColors(backgroundColor = mint)) {
-                    Text(q.getString("suggestion"), color = Color.Black, textAlign = TextAlign.Center)
+                val options = q.optJSONArray("options")
+                // Older clients send only their suggested answer.
+                repeat(options?.length() ?: 1) { i ->
+                    val option = options?.getJSONObject(i)
+                    val recommended = option?.optBoolean("recommended") ?: true
+                    val foreground = if (recommended) Color.Black else Color.White
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                            .background(if (recommended) Color(0xFF75E8A6) else Color(0xFF303940))
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                                reply(if (option == null) "accept" else "pick-$i")
+                            }
+                            .heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        if (recommended) Text("Recommended", color = foreground, fontSize = 11.sp)
+                        Text(option?.getString("label") ?: q.getString("suggestion"),
+                            color = foreground, fontSize = 15.sp, textAlign = TextAlign.Center)
+                        (option ?: q).optString("description").takeIf { it.isNotBlank() }?.let {
+                            Text(it, color = foreground.copy(alpha = .85f), fontSize = 12.sp,
+                                textAlign = TextAlign.Center)
+                        }
+                    }
                 }
                 Button(onClick = { reply("defer") }, modifier = Modifier.fillMaxWidth(.86f).height(48.dp),
                     colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFF202729))) {

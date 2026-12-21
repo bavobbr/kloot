@@ -15,7 +15,7 @@ class CloudTest {
         b[b.length-1]^=1;
         try { cipher.open("question",Base64.getUrlEncoder().encodeToString(b)); throw new AssertionError(); }
         catch (GeneralSecurityException expected) { }
-        for (String a : List.of("accept","defer","allow-once","deny")) {
+        for (String a : List.of("accept","pick-0","pick-2","defer","allow-once","deny")) {
             String value = cipher.seal("reply","id|"+a);
             if (!CloudRelay.decision(cipher,value,"id",5,4).equals(a) ||
                 !CloudRelay.decision(cipher,value,"stale",5,4).isEmpty() ||
@@ -38,9 +38,25 @@ class CloudTest {
             {"session_id":"demo","cwd":"C:\\\\Test","hook_event_name":"PermissionRequest","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Color?","options":[{"label":"Blue (Recommended)"},{"label":"Green"}]}]}}
             """;
         var prompt=Hook.parse(ask);
-        if(!prompt.decision("accept").contains("answers") || !prompt.decision("allow-once").isEmpty() ||
+        if(!prompt.decision("accept").isEmpty() || !prompt.decision("allow-once").isEmpty() ||
            !prompt.decision("defer").isEmpty() || !prompt.key().equals(Hook.parse(ask.replace("PermissionRequest","PostToolUse")).key()) ||
            !Hook.str(prompt.message(),"project").equals("Test")) throw new AssertionError();
-        System.out.println("Passed encryption, key isolation, expiry, hook matching and decision tests.");
+        var plain=Hook.parse(ask.replace(" (Recommended)",""));
+        var options=prompt.message().getAsJsonArray("options");
+        if(options.size()!=2 || !options.get(0).getAsJsonObject().get("recommended").getAsBoolean() ||
+           !Hook.str(options.get(0).getAsJsonObject(),"label").equals("Blue") ||
+           plain.message().toString().contains("recommended") ||
+           !answer(prompt,"pick-0").equals("Blue (Recommended)") ||
+           !answer(prompt,"pick-1").equals("Green") || !answer(plain,"pick-1").equals("Green") ||
+           !prompt.decision("pick-2").isEmpty() || !prompt.decision("pick--1").isEmpty() ||
+           !bash.decision("pick-0").isEmpty() ||
+           Hook.parse(ask.replace("Green","Blue"))!=null ||
+           Hook.parse(ask.replace("\"options\"","\"multiSelect\":true,\"options\""))!=null) throw new AssertionError();
+        System.out.println("Passed encryption, expiry, hook matching, single-choice and command decision tests.");
+    }
+    static String answer(Hook.Request request,String action) {
+        return com.google.gson.JsonParser.parseString(request.decision(action)).getAsJsonObject()
+            .getAsJsonObject("hookSpecificOutput").getAsJsonObject("decision")
+            .getAsJsonObject("updatedInput").getAsJsonObject("answers").get("Color?").getAsString();
     }
 }

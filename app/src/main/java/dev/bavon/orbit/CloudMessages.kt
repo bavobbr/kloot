@@ -102,7 +102,14 @@ internal object CloudInbox {
             require(data.getString("command").matches(Regex("[ -~]{1,64}")))
             require(data.getString("directory").matches(Regex("[ -~]{1,120}")))
         } else {
-            require(data.getString("question").isNotBlank() && data.getString("suggestion").isNotBlank())
+            require(data.getString("question").isNotBlank())
+            if (data.has("options")) {
+                val options = data.getJSONArray("options")
+                require(options.length() >= 2)
+                for (i in 0 until options.length()) {
+                    require(options.getJSONObject(i).getString("label").isNotBlank())
+                }
+            } else require(data.getString("suggestion").isNotBlank())
         }
         data.put("computer", if (client.isEmpty()) "Legacy" else clientInfo(c,client)[0])
         return Question(id, data, expiry, client)
@@ -181,9 +188,14 @@ internal object CloudInbox {
 
     @Synchronized fun answer(c: Context, id: String, choice: String, finished: () -> Unit = {}) {
         val q = restore(c,id)
-        val choices = if (q?.command == true) listOf("allow-once","deny","defer") else listOf("accept","defer")
+        val options = q?.data?.optJSONArray("options")
+        val valid = when {
+            q?.command == true -> choice in listOf("allow-once","deny","defer")
+            options != null -> choice == "defer" || (0 until options.length()).any { choice == "pick-$it" }
+            else -> choice == "accept" || choice == "defer"
+        }
         if (q == null || q.tag != id || System.currentTimeMillis() >= q.expires ||
-            choice !in choices || c.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked ||
+            !valid || c.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked ||
             !q.answer.complete(choice)) {
             finished()
             return

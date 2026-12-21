@@ -117,6 +117,10 @@ final class CloudRelay implements AutoCloseable {
     static String decision(CloudEnvelope cipher, String sealed, String id, long expires, long now) throws Exception {
         if (now >= expires || sealed.isEmpty()) return "";
         String value = cipher.open("reply", sealed);
+        if (value.startsWith(id+"|pick-")) {
+            String action=value.substring(id.length()+1);
+            return action.matches("pick-[0-9]{1,3}") ? action : "";
+        }
         for (String action : List.of("accept","defer","allow-once","deny"))
             if (value.equals(id+"|"+action)) return action;
         return "";

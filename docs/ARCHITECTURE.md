@@ -53,6 +53,7 @@ sequenceDiagram
         W->>W: Post generic Review alert
         alt Watch answers first
             W->>W: Unlock and open Review to see computer and request
+            W->>W: Show all choices and mark recommendations in green
             W->>W: Verify unlocked state when answering
             W->>D: Write encrypted decision and ID
             D-->>K: Notify listener
@@ -95,7 +96,7 @@ The prototype was called Orbit. We renamed the product **Kloot** and kept the An
 
 ## 02. Give the watch a small job
 
-**Current · Recommended answers and a way back to the laptop**
+**Retired · Recommended answers only. See [all single-choice options](#21-all-single-choice-options).**
 
 We chose one single-choice question with exactly one option marked `(Recommended)`. Kloot shows the suggestion and lets the user accept it or choose **On laptop**. The client preserves the original option label when returning the answer to Claude. Long questions, previews, multiple selections and ambiguous recommendations stay on the computer.
 
@@ -336,6 +337,16 @@ We sent two synthetic PermissionRequest events through the installed launchers a
 | Ubuntu on WSL | Blue | 6,441 ms | 0 |
 
 Both answers reached the correct caller. These timings exclude launcher startup, push delivery and the time to answer. The Ubuntu PID changed between the startup check and the test. We did not establish why it changed or how much the restart contributed to latency. Check the PID and repeat with the same worker before comparing warm performance.
+
+## 21. All single-choice options
+
+A question with A, B and C never reached the watch because the first hook required a recommendation. The review screen now scrolls, so we can show every option in order and leave the choice to the wearer. A trailing `(Recommended)` marker adds a green background and a visible Recommended label. The watch never preselects an answer.
+
+The encrypted reply carries the request ID and the selected index. The desktop checks that index against the original question and returns the exact original label to Claude. Command decisions use separate actions. **On laptop** and timeouts leave the decision with Claude Code.
+
+When space is tight the client drops descriptions first. If the full list and question still exceed the payload budget, the hook leaves the entire question on the computer. Previews, ambiguous labels, multiple questions and multiple selections also stay there.
+
+**Watch test.** Two simultaneous sample events returned B from the unmarked Windows A/B/C list and Blue (Recommended) from the Ubuntu color list. The wearer confirmed that only Blue was highlighted. Both workers reported zero errors. The offline test also checked that selecting a different option overrides the recommendation.
 
 ## Where to look in the code
 
