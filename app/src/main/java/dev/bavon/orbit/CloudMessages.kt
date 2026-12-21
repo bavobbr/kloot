@@ -183,7 +183,7 @@ internal object CloudInbox {
         val q = restore(c,id)
         val choices = if (q?.command == true) listOf("allow-once","deny","defer") else listOf("accept","defer")
         if (q == null || q.tag != id || System.currentTimeMillis() >= q.expires ||
-            choice !in choices || (q.command && c.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) ||
+            choice !in choices || c.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked ||
             !q.answer.complete(choice)) {
             finished()
             return

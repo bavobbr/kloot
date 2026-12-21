@@ -305,6 +305,10 @@ The Wear OS app stays in app for Android Studio. Windows and Ubuntu build the sa
 
 The private repository holds source and benchmark records. Each installation keeps its own credentials, pairing state and compiled packages locally.
 
+## 18. Keep request details inside Kloot
+
+Notification listeners can read the contents of private notifications even when the lock screen hides them. A generic Review action now opens the matching request in the secure activity. This costs one extra tap for suggested answers. The answer handler checks the device lock for every reply, including on API 30. We removed the broadcast reply path.
+
 ## Where to look in the code
 
 | Question | Source |

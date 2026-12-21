@@ -2,6 +2,8 @@
 
 The same Java 21 client handles Claude Code questions, Bash and PowerShell requests, and notification dismissal on both systems. Keep the entire extracted folder together. The JAR loads its dependencies from lib. This package contains no Firebase credentials.
 
+Notifications contain only a generic Review action. Unlock the watch and tap Review to see the computer, question or command and choose a response. All replies require an unlocked watch.
+
 ## Add another computer to your watch
 
 1. Install Claude Code, Java 21, the Google Cloud CLI and current Android SDK Platform Tools on the new computer. Windows also uses Git Bash for the Claude hook launcher. Ubuntu needs Bash. On Ubuntu, check that `java -version`, `gcloud version` and `adb version` work in the same terminal. Use a native Linux gcloud installation. Sign in with `gcloud auth login` using an account authorized for the existing Kloot project. Kloot needs permission to send FCM messages, read the paired token, listen to replies and delete consumed reply documents.
