@@ -23,6 +23,7 @@ sequenceDiagram
     participant C as Claude Code
     participant H as Native launcher
     participant K as Java worker
+    participant G as Google CLI and IAM
     participant D as Firestore
     participant F as FCM
     participant W as Galaxy Watch Ultra
@@ -32,7 +33,10 @@ sequenceDiagram
         Note over K: systemd starts linux-pc
     end
     activate K
-    K->>K: Open private socket and obtain Google credentials
+    K->>K: Open private local socket
+    K->>G: Request a short-lived relay token
+    G-->>K: Scoped service account credentials
+    Note over K,G: Refresh as needed. On failure leave decisions in Claude.
     K->>D: Warm up connection and check registration
     D-->>K: Registration verified
     loop Each eligible request
@@ -45,8 +49,11 @@ sequenceDiagram
         K->>D: Subscribe to this request's reply document
         D-->>K: Initial snapshot, listener ready
         K->>F: Encrypted prompt, ID and 45-second deadline
-        F->>W: Deliver prompt with computer name
+        F->>W: Deliver encrypted request
+        W->>W: Post generic Review alert
         alt Watch answers first
+            W->>W: Unlock and open Review to see computer and request
+            W->>W: Verify unlocked state when answering
             W->>D: Write encrypted decision and ID
             D-->>K: Notify listener
             K->>K: Verify reply, close listener and check marker
@@ -194,7 +201,7 @@ watches/{watchUid}/clients/{computerId}                       encrypted FCM toke
 watches/{watchUid}/clients/{computerId}/replies/{requestId}   encrypted decision
 ```
 
-Each computer gets a random ID and an independent pairing key. The watch uses the paired display name and tags each notification with the computer and request IDs. Each client listens only to its own request document. The watch can create a reply once at that path. The desktop attempts to delete the consumed document. Late replies and interrupted cleanup can leave encrypted documents behind.
+Each computer gets a random ID and an independent pairing key. The review screen shows the paired display name. Kloot tags each notification with the computer and request IDs. Each client listens only to its own request document. The watch can create a reply once at that path. The desktop attempts to delete the consumed document. Late replies and interrupted cleanup can leave encrypted documents behind.
 
 **Evidence.** We first paired an expendable TEST-PC identity and removed it after the simultaneous dismissal test. We then used the actual Windows and WSL clients. See the next entry for the results.
 
@@ -295,7 +302,7 @@ Windows runs the limited-privilege **Kloot Watch Relay** scheduled task at user 
 
 **Evidence.** We stopped both workers and sent an empty event through each launcher. Both restarted with new PIDs and authenticated. We compared Claude settings before and after the migration, verifying only the three Kloot command strings changed in each environment. The first pair of samples expired with no decision. On retry the same worker PIDs returned Blue for Windows and Orange for Ubuntu through the installed hooks. Each worker's registration lookup counter advanced from two to three. Readiness on that retry was 349 ms and 398 ms respectively, excluding launcher time, push delivery and reaction time. These are individual observations, not a repeat of the benchmark.
 
-**Still to observe.** A full sign-out and reboot, access token renewal over an extended session, and recovery after sleep or network changes. Earlier benchmark instruments target the pre-service source and require that revision for exact reproduction.
+**Follow-up.** See [the reboot test](#20-reboot-and-simultaneous-replies). Still to observe are access token renewal over an extended session, and recovery after sleep or network changes. Earlier benchmark instruments target the pre-service source and require that revision for exact reproduction.
 
 [Worker](../client/src/main/java/Worker.java) · [Native launcher](../service/launcher.go) · [Windows startup](../service/start.ps1) · [Ubuntu unit](../service/kloot.service) · [Operations and rollback](KLOOT.md#persistent-workers)
 
@@ -316,6 +323,19 @@ The original relay passed the CLI user's token to Firestore and FCM. When that u
 The relay can read and delete documents in the dedicated project, send pushes and consume the APIs. It cannot change IAM or create or update documents. This distinction matters because the desktop uses Google Cloud IAM and the watch uses Firebase rules. The desktop login itself retains its existing access. See the [relay setup](KLOOT.md#relay-account) for the account boundary.
 
 **Dependency checks.** Scan both runtime classpaths and the Android plugin classpath. Updating the app libraries alone leaves build dependencies unchanged. Test a real build after applying constraints because a successful dependency resolution does not establish binary compatibility.
+
+## 20. Reboot and simultaneous replies
+
+After the Windows reboot, the scheduled worker reported ready. Ubuntu started its existing user service when the distribution opened. We then upgraded both Ubuntu client copies, activated the restricted Windows login bridge and restarted the Ubuntu worker. Its package matched the Windows worker. We have yet to test a complete reboot with the upgraded Ubuntu client already installed.
+
+We sent two synthetic PermissionRequest events through the installed launchers at the same time. Both used the real Firebase services and the updated Galaxy Watch Ultra. Neither event ran a shell command.
+
+| Worker | Answer returned | Time until listener ready | Reported errors |
+| --- | --- | ---: | ---: |
+| Windows | Dark | 662 ms | 0 |
+| Ubuntu on WSL | Blue | 6,441 ms | 0 |
+
+Both answers reached the correct caller. These timings exclude launcher startup, push delivery and the time to answer. The Ubuntu PID changed between the startup check and the test. We did not establish why it changed or how much the restart contributed to latency. Check the PID and repeat with the same worker before comparing warm performance.
 
 ## Where to look in the code
 

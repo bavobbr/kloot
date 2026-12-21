@@ -14,9 +14,9 @@ These Firestore grants cover the database. Keep unrelated data in another projec
 
 ## Add another computer to your watch
 
-1. Install Claude Code, Java 21, the Google Cloud CLI and current Android SDK Platform Tools on the new computer. Windows also uses Git Bash for the Claude hook launcher. Ubuntu needs Bash. On Ubuntu, check that `java -version`, `gcloud version` and `adb version` work in the same terminal. Use a native Linux gcloud installation. Sign in with `gcloud auth login` using an account authorized for the existing Kloot project. Kloot needs permission to send FCM messages, read the paired token, listen to replies and delete consumed reply documents.
+1. Install Claude Code, Java 21, the Google Cloud CLI and current Android SDK Platform Tools on the new computer. Windows also uses Git Bash for the Claude hook launcher. Ubuntu needs Bash. On Ubuntu, check that `java -version`, `gcloud version` and `adb version` work in the same terminal. For a regular Ubuntu installation, use native Linux gcloud. The WSL setup described below uses a Windows login bridge instead. Sign in with `gcloud auth login` using an account authorized for the existing Kloot project. Kloot needs permission to send FCM messages, read the paired token, listen to replies and delete consumed reply documents.
 2. Temporarily connect both devices to the same trusted Wi-Fi. On your watch enable Wireless debugging and choose Pair new device. Run `adb pair IP:PAIRING_PORT` and enter the code at the prompt. Then run `adb connect IP:DEBUGGING_PORT` with the port on the main screen. Run `adb devices -l` and confirm your watch. Use the exact device identifier in the first column below.
-3. Give this computer a distinct name of 1–32 letters, digits, dots, underscores or hyphens. The watch uses this name on notifications. Keep the watch unlocked and open Kloot once. Run the installer from the extracted folder.
+3. Give this computer a distinct name of 1–32 letters, digits, dots, underscores or hyphens. Kloot shows this name inside the review screen. The notification stays generic. Keep the watch unlocked and open Kloot once. Run the installer from the extracted folder.
 
 Ubuntu example, replacing DEVICE with the ADB identifier:
 
@@ -26,7 +26,7 @@ Windows example:
 
     powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 -Device DEVICE -Name win-dev -Project PROJECT_ID
 
-4. Tap a reply on the theme test. On success the installer backs up Claude settings and adds the hooks for your user account. Start a fresh Claude Code session. Turn off Wireless debugging. Your phone's Bluetooth internet connection, Wi-Fi or provisioned LTE can carry subsequent requests.
+4. Unlock the watch, tap **Review** on the theme test and select the suggested answer. On success the installer backs up Claude settings and adds the hooks for your user account. Start a fresh Claude Code session. Turn off Wireless debugging. Your phone's Bluetooth internet connection, Wi-Fi or provisioned LTE can carry subsequent requests.
 
 For an offline check use `bash install.sh --check` or `.\install.ps1 -Check`. Run the installer with no arguments to retry activation after pairing. For a live sample run `java -jar kloot.jar --test`. The current watch debug build must be installed and its Firestore rules deployed before pairing.
 
@@ -36,20 +36,29 @@ On a new x86-64 computer add `-Service` to the Windows installation command or p
 
 Windows starts **Kloot Watch Relay** at user logon using Task Scheduler. Ubuntu starts **kloot.service** with the systemd user manager. Windows does not boot WSL to run this service. If a worker is down, a request to its native launcher attempts to start it. The launcher connects through a user-private local socket. Failure yields no decision. Neither service opens a network port. No watch registration token is kept across sends.
 
-Windows PowerShell checks:
+## Check the workers after a reboot
+
+Windows starts its worker at sign-in. Start Ubuntu before checking its worker. Each status command queries an existing worker without starting it. Look for `warmup=ready`. This confirms the initial registration check. A live question tests delivery and replies.
+
+Windows PowerShell checks
 
     Get-ScheduledTask -TaskName 'Kloot Watch Relay'
     & "$env:LOCALAPPDATA\Android\Kloot\service\kloot-hook.exe" --status
-    Stop-ScheduledTask -TaskName 'Kloot Watch Relay'
-    Start-ScheduledTask -TaskName 'Kloot Watch Relay'
 
-Ubuntu checks:
+Ubuntu checks
 
     systemctl --user status kloot.service
     ~/.config/kloot/service/kloot-hook --status
-    systemctl --user restart kloot.service
 
-The status line reports the worker PID, initial warm-up result, registration lookup count, prompts sent, last time to listener readiness in milliseconds and unexpected request errors. A lookup also happens at warm-up and on dismissal. The readiness time excludes the hook launcher, FCM delivery and reply. If your Google session expires, sign in again and restart the worker. This WSL installation uses the Windows gcloud login through its existing helper.
+The status line reports the worker PID, initial warm-up result, registration lookup count, prompts sent, last time to listener readiness in milliseconds and unexpected request errors. A lookup also happens at warm-up and on dismissal. The readiness time excludes the hook launcher, FCM delivery and reply. If your Google session expires, sign in again and restart the worker. In this WSL installation, the helper uses the Windows Google CLI login and accepts only the configured relay account. Renew that login on Windows. The installer targets native Linux gcloud, so preserve the bridge configuration when upgrading WSL.
+
+**Restart only when needed.** Finish pending requests first. On Windows run `Stop-ScheduledTask -TaskName 'Kloot Watch Relay'` followed by `Start-ScheduledTask -TaskName 'Kloot Watch Relay'`. On Ubuntu run `systemctl --user restart kloot.service`. A changed PID indicates a new worker process. It does not explain why the previous one exited.
+
+## Test both computers
+
+Open a fresh Claude Code session on each computer. Ask Windows Claude to use AskUserQuestion with Dark (Recommended) and Light. Ask Ubuntu Claude to offer Blue (Recommended) and Green. Send both before answering either.
+
+Unlock the watch and open **Review** on each alert. Check the computer name before choosing. Confirm that Windows receives Dark and Ubuntu receives Blue within their respective 45-second windows. To test dismissal, repeat and answer one question on the laptop. Only its matching alert should disappear. If an alert expires, answer in Claude Code.
 
 To revert to per-hook Java, run `java -jar kloot.jar --standalone` from the new extracted package with the same Java installation used by Kloot. Then stop and disable the Windows task, or run `systemctl --user disable --now kloot.service` in Ubuntu. A service restart interrupts pending decisions. Continue those on the laptop.
 
