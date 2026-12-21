@@ -1,0 +1,14 @@
+[Unit]
+Description=Kloot Wear OS relay
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.config/kloot/service
+ExecStart=%h/.config/kloot/jre/bin/java -jar %h/.config/kloot/service/kloot.jar --service
+Restart=on-failure
+RestartSec=3
+UMask=0077
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target
