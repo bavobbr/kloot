@@ -26,7 +26,11 @@ tasks.register('bundle', Sync) {
     from jar
     from(configurations.runtimeClasspath) { into 'lib' }
     from('../install/install.sh','../install/install.ps1','../docs/KLOOT.md')
-    from('../service') { into 'service' }
+    // Ship only runtime files, even if the build tree contains local artifacts.
+    from('../service') {
+        include 'start.sh', 'start.ps1', 'kloot.service', 'bin/kloot-linux', 'bin/kloot-windows'
+        into 'service'
+    }
     into layout.buildDirectory.dir('bundle')
 }
 tasks.register('portable', Zip) {

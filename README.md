@@ -6,6 +6,12 @@ Answer Claude Code questions and review Bash or PowerShell commands on a Wear OS
 
 [First installation](#first-installation) · [Add a computer](docs/KLOOT.md#add-another-computer-to-your-watch) · [Timeouts](docs/KLOOT.md#reply-windows) · [Architecture and sequence diagram](docs/ARCHITECTURE.md#the-system-today)
 
+## Before you install
+
+Kloot handles blocking Claude Code permission prompts for `AskUserQuestion`, `Bash` and `PowerShell`. The user-wide hooks apply across projects. Claude's end-of-turn suggestions, including `wrap_up` buttons, do not trigger Kloot. See [supported requests and limits](docs/KLOOT.md#operation).
+
+Use a trusted computer and watch. The debug build allows an authorized ADB client to read pairing material. Disable debugging after enrollment. The watch decrypts questions locally and puts question text and short answer labels into notifications. Notification listeners can see that content and may invoke quick answers on an unlocked watch. Commands require review inside Kloot. Review the exact command and directory before allowing it.
+
 ## First installation
 
 The walkthrough uses PowerShell 7 on Windows for the initial build and setup. The resulting ZIP supports x86-64 Windows and Ubuntu, including WSL. For an Ubuntu-only build, see [Ubuntu build notes](#ubuntu-build-notes). If the watch already runs Kloot and shows **Cloud ready**, use the same project and skip to [desktop enrollment](#6-enroll-each-computer).
@@ -165,7 +171,7 @@ Expand the Kloot notification on the unlocked watch and tap **Light**. Claude sh
 | Theme test works but Claude stays silent | Start a new session, check hook permissions and [check the worker](docs/KLOOT.md#check-the-workers-after-a-reboot). |
 | Reinstalled or cleared the watch app | The anonymous UID may change. Repeat watch registration and review existing desktop enrollment before pairing again. |
 
-Keep credentials, generated rules, signing keys and `client.properties` outside Git. Retain the Android debug signing key for updates. Anyone with authorized ADB access can access this debuggable app's private data. Question previews and quick-answer labels are visible to apps with notification access. See the [operating guide](docs/KLOOT.md) for privacy, WSL and rollback details.
+Keep credentials, generated rules, signing keys and `client.properties` outside Git. Retain the Android debug signing key for updates. See the [operating guide](docs/KLOOT.md) for WSL, [disabling Kloot](docs/KLOOT.md#disable-kloot) and rollback details.
 
 ## Ubuntu build notes
 

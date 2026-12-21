@@ -40,7 +40,7 @@ These Firestore grants cover the database. Keep unrelated data in another projec
 
 ## Add another computer to your watch
 
-1. Install Claude Code, Java 21, the Google Cloud CLI and current Android SDK Platform Tools on the new computer. Windows also uses Git Bash for the Claude hook launcher. Ubuntu needs Bash. On Ubuntu, check that `java -version`, `gcloud version` and `adb version` work in the same terminal. For a regular Ubuntu installation, use native Linux gcloud. The WSL setup described below uses a Windows login bridge instead. Sign in with `gcloud auth login` using an account authorized for the existing Kloot project. Kloot needs permission to send FCM messages, read the paired token, listen to replies and delete consumed reply documents.
+1. Install Claude Code, Java 21, the Google Cloud CLI and current Android SDK Platform Tools on the new computer. Windows also uses Git Bash for the Claude hook launcher. Ubuntu needs Bash. On Ubuntu, check that `java -version`, `gcloud version` and `adb version` work in the same terminal. For a regular Ubuntu installation, use native Linux gcloud. The original WSL test environment used a separate Windows login bridge. This package does not install that bridge. Sign in with `gcloud auth login` using an account authorized for the existing Kloot project. Kloot needs permission to send FCM messages, read the paired token, listen to replies and delete consumed reply documents.
 2. Temporarily connect both devices to the same trusted Wi-Fi. On your watch enable Wireless debugging and choose Pair new device. Run `adb pair IP:PAIRING_PORT` and enter the code at the prompt. Then run `adb connect IP:DEBUGGING_PORT` with the port on the main screen. Run `adb devices -l` and confirm your watch. Use the exact device identifier in the first column below.
 3. Give this computer a distinct name of 1–32 letters, digits, dots, underscores or hyphens. Kloot shows this name inside the review screen. Keep the watch unlocked and open Kloot once. Run the installer from the extracted folder.
 
@@ -54,11 +54,11 @@ Windows example:
 
 4. Unlock the watch, expand the theme test and select the suggested answer. On success the installer backs up Claude settings and adds the hooks for your user account. Start a fresh Claude Code session. Turn off Wireless debugging. Your phone's Bluetooth internet connection, Wi-Fi or provisioned LTE can carry subsequent requests.
 
-For an offline check use `bash install.sh --check` or `.\install.ps1 -Check`. Run the installer with no arguments to retry activation after pairing. For a live sample run `java -jar kloot.jar --test`. The current watch debug build must be installed and its Firestore rules deployed before pairing.
+For an offline check use `bash install.sh --check` or `.\install.ps1 -Check`. After pairing, omit the device, name and project to retry activation. Keep `-Service` or `KLOOT_SERVICE=1` for service mode. For a live sample run `java -jar kloot.jar --test`. The current watch debug build must be installed and its Firestore rules deployed before pairing.
 
 ## Persistent workers
 
-On a new x86-64 computer add `-Service` to the Windows installation command or prefix the Ubuntu command with `KLOOT_SERVICE=1`. Ubuntu requires a systemd user session and Java 21 in the Kloot private runtime or /usr/bin/java. For a service upgrade on an already enrolled device, run the matching service/start script from the extracted package, then use Java 21 to run `java -jar kloot.jar --install-service`. Start fresh Claude sessions after changing hooks.
+On a new x86-64 computer add `-Service` to the Windows installation command or prefix the Ubuntu command with `KLOOT_SERVICE=1`. Ubuntu requires a systemd user session and Java 21 in the Kloot private runtime or /usr/bin/java. To upgrade an existing service, finish pending requests and run `.\service\start.ps1` on Windows or `bash service/start.sh` on Ubuntu from the extracted folder. Then use Java 21 to run `java -jar kloot.jar --install-service`. This updates the worker and hooks. The separate standalone JAR remains unchanged. Start fresh Claude sessions after changing hooks.
 
 Windows starts **Kloot Watch Relay** at user logon using Task Scheduler. Ubuntu starts **kloot.service** with the systemd user manager. Windows does not boot WSL to run this service. If a worker is down, a request to its native launcher attempts to start it. The launcher connects through a user-private local socket. Failure yields no decision. Neither service opens a network port. No watch registration token is kept across sends.
 
@@ -76,7 +76,7 @@ Ubuntu checks
     systemctl --user status kloot.service
     ~/.config/kloot/service/kloot-hook --status
 
-The status line reports the worker PID, initial warm-up result, registration lookup count, prompts sent, last time to listener readiness in milliseconds and unexpected request errors. A lookup also happens at warm-up and on dismissal. The readiness time excludes the hook launcher, FCM delivery and reply. If your Google session expires, sign in again and restart the worker. In this WSL installation, the helper uses the Windows Google CLI login and accepts only the configured relay account. Renew that login on Windows. The installer targets native Linux gcloud, so preserve the bridge configuration when upgrading WSL.
+The status line reports the worker PID, initial warm-up result, registration lookup count, prompts sent, last time to listener readiness in milliseconds and unexpected request errors. A lookup also happens at warm-up and on dismissal. The readiness time excludes the hook launcher, FCM delivery and reply. If your Google session expires, sign in again and restart the worker. For a standard Ubuntu installation, renew the login inside Ubuntu. If you configured a custom WSL bridge to Windows gcloud, renew the login on Windows and preserve your bridge configuration when upgrading.
 
 **Restart only when needed.** Finish pending requests first. On Windows run `Stop-ScheduledTask -TaskName 'Kloot Watch Relay'` followed by `Start-ScheduledTask -TaskName 'Kloot Watch Relay'`. On Ubuntu run `systemctl --user restart kloot.service`. A changed PID indicates a new worker process. It does not explain why the previous one exited.
 
@@ -94,6 +94,27 @@ To revert to per-hook Java, run `java -jar kloot.jar --standalone` from the new 
 - Kloot uses PermissionRequest for one single-choice question or an individual Bash or PowerShell permission prompt. Only an explicit watch reply makes a decision. Commands require review inside Kloot. At most 64 printable ASCII characters are allowed for a command and 120 for its directory. Background, sandbox override, unknown execution options, multiline commands, several shell operators and common secret patterns stay on the desktop. Filters cannot detect every sensitive argument. Check the computer name, directory and command.
 - The watch holds separate alerts. Open the matching notification to review each request. The desktop subscribes to one private reply path before sending a push with the matching deadline. The watch encrypts the reply under that computer's key. Consumed replies are deleted on a best-effort basis. Late or interrupted deliveries can leave encrypted documents behind.
 - PostToolUse and PostToolUseFailure dismiss matching alerts. PermissionRequest omits the tool ID, so identical overlapping requests in a single session share a marker. A duplicate stays on the desktop. A command may only report completion when it finishes. If no completion arrives, the watch alert expires.
-- To disable hooks, remove the Kloot JAR entries from PermissionRequest, PostToolUse and PostToolUseFailure in ~/.claude/settings.json and restart Claude Code. The installer stores settings backups alongside client.properties. Review other settings changes before restoring a backup.
+- Claude must actually request permission. Automatically approved operations and end-of-turn suggestions such as `mcp__ccd_turn__wrap_up` do not go to the watch. The installer registers no diagnostic probes.
+
+## Disable Kloot
+
+1. Finish any pending requests. Back up `~/.claude/settings.json` in each environment where Kloot was installed.
+2. In `PermissionRequest`, `PostToolUse` and `PostToolUseFailure`, remove only the command entries for Kloot. The service uses `kloot-hook.exe` on Windows or `kloot-hook` on Ubuntu. Standalone mode runs `kloot.jar --hook`. Preserve other hooks in the same groups. Restart Claude Code. Restoring an old settings backup can undo unrelated changes.
+3. If you enabled a service, disable it too. Stopping it alone leaves automatic startup enabled.
+
+Windows PowerShell
+
+```powershell
+Disable-ScheduledTask -TaskName 'Kloot Watch Relay'
+Stop-ScheduledTask -TaskName 'Kloot Watch Relay'
+```
+
+Ubuntu
+
+```bash
+systemctl --user disable --now kloot.service
+```
+
+This keeps enrollment and local settings for reuse. To revoke access, review the relay account's token grants in Google Cloud IAM. If several computers share one Google login, revoking its grant affects all of them. Protect the settings backups in the client home as carefully as the original settings.
 
 The project is intended for computers you control. Project IAM access is separate from application pairing. Keep ADB access restricted to trusted devices, especially with a debuggable watch app.

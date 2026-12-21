@@ -31,4 +31,11 @@ watch.txt
 **/credentials*.json
 **/application_default_credentials.json
 **/firebase-adminsdk*.json
-relay/
+# Local enrollment, hook backups and generated Firebase rules.
+settings-before-*.json
+timeouts.properties
+gcloud.path
+*.sock
+*.before-*
+**/firestore.rules
+!/firebase/firestore.rules

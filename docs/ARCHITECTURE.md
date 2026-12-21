@@ -16,7 +16,7 @@ This is a retrospective, ordered by decisions rather than exact timestamps. **Re
 
 ## The system today
 
-Each environment runs its own Java worker. Follow the long activation bar down the diagram. The worker reuses Google credentials and Firebase connections, while each prompt and dismissal gets a fresh watch token lookup. Each Claude event starts a short-lived native launcher.
+In service mode each environment runs its own Java worker. Follow the long activation bar down the diagram. The worker reuses Google credentials and Firebase connections, while each prompt and dismissal gets a fresh watch token lookup. Each Claude event starts a short-lived native launcher.
 
 ```mermaid
 sequenceDiagram
@@ -136,7 +136,7 @@ We wanted to leave the local network without running a public server or enabling
 | FCM | Deliver a short-lived question or dismissal to the watch in the background. |
 | Firestore | Hold the encrypted registration token and carry the encrypted reply back to a waiting computer. |
 | Firebase Authentication | Give the watch an anonymous identity that the database rules can restrict to this enrollment. |
-| Google Cloud CLI | Let the desktop use its signed-in Google account to access Firebase without bundling a service-account key. |
+| Google Cloud CLI | Mint short-lived credentials for the dedicated relay service account without bundling a key. |
 
 We initially retained direct Wi-Fi and used Firebase as a fallback. Once the cloud path worked through the phone and after a reboot, we removed the listener, discovery helper, Wi-Fi controls and persistent connection notification. Maintaining two paths would have complicated troubleshooting and duplicate prevention.
 
@@ -146,7 +146,7 @@ We initially retained direct Wi-Fi and used Firebase as a fallback. Once the clo
 
 **Current · Three independent checks**
 
-1. **Who can access Firebase?** Firestore rules restrict client writes to the enrolled watch UID and specific document shapes. Desktop reads use Google Cloud IAM. We verified that an unauthenticated read was denied.
+1. **Who can access Firebase?** Firestore rules restrict client writes to the enrolled watch UID and specific document shapes. Desktop reads and reply cleanup use Google Cloud IAM. We verified that an unauthenticated read was denied.
 2. **Which client can interpret the message?** The paired secret protects the token, question, reply and dismissal using authenticated encryption with AES-GCM. Message purpose is authenticated too. A new random request ID and deadline let the client reject stale or unrelated answers.
 3. **What did the user authorize?** The hook checks the kind of reply. Accepting a recommended answer cannot grant permission to execute a command.
 
@@ -229,9 +229,9 @@ Ubuntu creates its own pairing key. Its WSL-specific helpers reuse Windows ADB f
 
 ## 13. Process lifetime
 
-**Current · One process per hook. See [the measurements](#14-startup-measurements) before changing this.**
+**Historical baseline · Still available in standalone mode. See [persistent workers](#16-persistent-workers-on-windows-and-wsl) for the service installation.**
 
-Today a matching hook launches a new JVM. An irrelevant event can exit after parsing. An eligible request obtains a Google access token, reads the encrypted watch token and opens a temporary listener. Completion hooks run separately and can return early when no marker exists. There is no always-on Kloot desktop service.
+In standalone mode a matching hook launches a new JVM. An irrelevant event can exit after parsing. An eligible request obtains a Google access token, reads the encrypted watch token and opens a temporary listener. Completion hooks run separately and can return early when no marker exists.
 
 | Candidate | Potential gain | Cost to investigate |
 |---|---|---|
@@ -273,7 +273,7 @@ These measurements used temporary instrumentation of the pre-worker client. The 
 
 ## 15. What a persistent worker buys us
 
-**21 December 2026 · Experiment complete. No background service installed.**
+**21 December 2026 · Prototype measurements before service installation**
 
 We tested two separate ideas. Keeping Java running avoids repeated class loading and lets the JIT warm up. Keeping the relay running also allows reuse of credentials, HTTP connections and the Firestore client. Each question still needs its own reply listener.
 
@@ -288,9 +288,9 @@ Today's baseline was much slower than entry 14. We did not isolate the cause, so
 
 **Trade-off.** A new reuse worker took 371 ms on Windows and 148 ms in WSL to start, then 6.81 and 7.42 seconds respectively for its first request. Three seconds after the measured rounds, the Windows process working set was 192 MiB and Linux resident memory was 221 MiB. These are snapshots including shared pages. A persistent process can shift startup cost away from the first user request only if it initializes its clients ahead of time.
 
-**Recommendation.** Prototype a lightweight hook launcher and a worker that reuses credentials and connections. Keep fetching the watch token until the smaller benefit of caching justifies handling token rotation. Test time to first request after extended idle, credential expiry, suspend and reconnect. The experiment used preconnected pipes and stopped before the push. It cannot predict the full time from Claude to a vibrating watch.
+**Recommendation at the time.** Prototype a lightweight hook launcher and a worker that reuses credentials and connections. Keep fetching the watch token until the smaller benefit of caching justifies handling token rotation. Test time to first request after extended idle, credential expiry, suspend and reconnect. The experiment used preconnected pipes and stopped before the push. It cannot predict the full time from Claude to a vibrating watch.
 
-[Trial data](../benchmarks/persistent.csv) · [Method and reproduction instructions](../benchmarks/PERSISTENT.md) · [Benchmark driver](../benchmarks/Persistent.java)
+[Trial data](../benchmarks/persistent.csv) · [Historical method and limits](../benchmarks/PERSISTENT.md) · [Benchmark driver](../benchmarks/Persistent.java)
 
 ## 16. Persistent workers on Windows and WSL
 
@@ -314,7 +314,7 @@ Windows runs the limited-privilege **Kloot Watch Relay** scheduled task at user 
 
 The Wear OS app stays in app for Android Studio. Windows and Ubuntu build the same Java client from client. Both Gradle builds compile CloudEnvelope from shared so protocol changes have one home. The Go launcher and startup files live in service. The old PowerShell hooks are retired. Setup still recognizes their registrations during migration.
 
-The private repository holds source and benchmark records. Each installation keeps its own credentials, pairing state and compiled packages locally.
+The repository holds source and benchmark records. Each installation keeps its own credentials, pairing state and compiled packages locally.
 
 ## 18. Keep request details inside Kloot
 
@@ -367,14 +367,20 @@ Each immutable action identifies a request and choice. A non-exported receiver r
 
 **Verified on the watch.** Two simultaneous synthetic questions returned Dark to Windows and A to Ubuntu. The wearer confirmed both taps happened directly in notifications. A long label and a simulated command each produced only the Review action. The command details remained private.
 
+## 24. Which questions belong on the watch?
+
+Kloot helps Claude continue an active task when it needs a decision. A button can also suggest a new task after the turn ends. We intentionally leave those suggestions on the computer.
+
+In the Tea/Coffee test, Claude Desktop on Ubuntu called `mcp__ccd_turn__wrap_up`. We observed `PreToolUse`, `PostToolUse` and then `Stop` while the choices were still visible. The click produced a later `UserPromptSubmit`. We saw neither `PermissionRequest` nor `Elicitation` for that prompt. This observation applies to the tested workflow. The production hook filter remains limited to `AskUserQuestion`, `Bash` and `PowerShell`.
+
 ## Where to look in the code
 
 | Question | Source |
 |---|---|
-| What starts each time Claude invokes Kloot? | [Kloot.java](../client/src/main/java/Kloot.java) |
+| What starts each time Claude invokes Kloot? | [Service launcher](../service/launcher.go), [worker](../client/src/main/java/Worker.java) and [standalone entry point](../client/src/main/java/Kloot.java) |
 | Which requests qualify, and what decision goes back? | [Hook.java](../client/src/main/java/Hook.java) |
 | How are clients enrolled and hooks registered? | [Setup.java](../client/src/main/java/Setup.java) |
-| Where do the deadlines, subscription and dismissal live? | [CloudRelay.java](../client/src/main/java/CloudRelay.java) |
+| Where do the deadlines, subscription and dismissal live? | [Settings](../client/src/main/java/Timeouts.java), [shared limits](../shared/src/main/java/dev/bavon/orbit/RequestWindow.java) and [relay](../client/src/main/java/CloudRelay.java) |
 | How does the watch route simultaneous requests? | [CloudMessages.kt](../app/src/main/java/dev/bavon/orbit/CloudMessages.kt) |
 | What can be tapped directly? | [Questions.kt](../app/src/main/java/dev/bavon/orbit/Questions.kt) and [MainActivity.kt](../app/src/main/java/dev/bavon/orbit/MainActivity.kt) |
 | How are messages protected and writes restricted? | [CloudEnvelope.java](../shared/src/main/java/dev/bavon/orbit/CloudEnvelope.java) and [firestore.rules](../firebase/firestore.rules) |
