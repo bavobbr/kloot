@@ -20,8 +20,8 @@ The walkthrough uses PowerShell 7 on Windows for the initial build and setup. Th
 Clone the repository and keep the same PowerShell session for the numbered steps. Set `JAVA_HOME` to your JDK 21 installation first. Run commands from the repository root unless indicated otherwise.
 
 ```powershell
-git clone https://github.com/bavobbr/Kloot.git
-Set-Location Kloot
+git clone https://github.com/bavobbr/kloot.git
+Set-Location kloot
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
 $kloot = "$env:LOCALAPPDATA\Android\Kloot"
