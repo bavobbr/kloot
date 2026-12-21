@@ -95,7 +95,7 @@ internal object CloudInbox {
         val (id, time, body) = envelope(c,client).open("question", packet).split('|', limit = 3)
         require(UUID.fromString(id).toString() == id)
         val expiry = time.toLong()
-        require(expiry - System.currentTimeMillis() in 1..50000L)
+        require(expiry - System.currentTimeMillis() in 1..RequestWindow.WITH_CLOCK_SKEW)
         val data = JSONObject(body)
         if (data.has("shell")) {
             require(data.getString("shell") in setOf("Bash","PowerShell"))
@@ -138,7 +138,7 @@ internal object CloudInbox {
             val (key, time) = envelope(c,client).open("dismiss", packet).split('|', limit = 2)
             require(UUID.fromString(key).toString() == key)
             val end = time.toLong()
-            require(end - System.currentTimeMillis() in 1..50000L)
+            require(end - System.currentTimeMillis() in 1..RequestWindow.WITH_CLOCK_SKEW)
             key to end
         }.getOrNull() ?: return
         val tag = if (client.isEmpty()) id else "$client.$id"

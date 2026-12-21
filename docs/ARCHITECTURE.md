@@ -48,9 +48,9 @@ sequenceDiagram
         D-->>K: Encrypted token for this send
         K->>D: Subscribe to this request's reply document
         D-->>K: Initial snapshot, listener ready
-        K->>F: Encrypted prompt, ID and 45-second deadline
+        K->>F: Encrypted prompt, ID and configured deadline
         F->>W: Deliver encrypted request
-        W->>W: Post generic Review alert
+        W->>W: Preview question or show generic command alert
         alt Watch answers first
             W->>W: Unlock and open Review to see computer and request
             W->>W: Show all choices and mark recommendations in green
@@ -69,7 +69,7 @@ sequenceDiagram
             D-->>K: Current encrypted token
             K->>F: Encrypted dismissal with matching ID
             F->>W: Clear only that alert
-        else No answer within 45 seconds
+        else Reply window expires
             W->>W: Expire notification
             K->>K: Close listener
             K-->>H: No decision
@@ -155,7 +155,7 @@ Firebase still sees routing metadata, timing and sizes. An unlocked or compromis
 
 The first Windows relay used HTTP requests and fetched the latest reply about every 1.3 seconds. It was straightforward to implement with the JDK. A question left open for 45 seconds could generate roughly 35 read attempts, even when nobody answered. A tap just after a read had to wait for the next one.
 
-The client now subscribes **before** sending the push. It waits for the initial snapshot, then starts the 45-second clock and sends the question. A change wakes the listener. It closes on a decision, timeout, dismissal or failure. We accepted more Java dependencies in exchange for fewer idle reads and quicker reply detection. We have not benchmarked the latency improvement.
+The client now subscribes **before** sending the push. It waits for the initial snapshot, then starts the configured timer and sends the question. A change wakes the listener. It closes on a decision, timeout, dismissal or failure. We accepted more Java dependencies in exchange for fewer idle reads and quicker reply detection. We have not benchmarked the latency improvement.
 
 **Two bugs that looked like missing watch replies.** One Firebase connection took longer than the original five-second timeout. Later, a diagnostic on Java's standard error interrupted the PowerShell wrapper even though Firestore had received an answer. We adjusted connection timeouts and kept the hook's output clean. A local timeout can have a remote cause, and a remote success can still fail locally.
 
@@ -315,7 +315,7 @@ The private repository holds source and benchmark records. Each installation kee
 
 ## 18. Keep request details inside Kloot
 
-Notification listeners can read the contents of private notifications even when the lock screen hides them. A generic Review action now opens the matching request in the secure activity. This costs one extra tap for suggested answers. The answer handler checks the device lock for every reply, including on API 30. We removed the broadcast reply path.
+Notification listeners can read the contents of private notifications even when the lock screen hides them. At this stage a generic Review action opened the matching request in the secure activity. This costs one extra tap for suggested answers. The answer handler checks the device lock for every reply, including on API 30. We removed the broadcast reply path.
 
 ## 19. Short-lived relay credentials
 
@@ -348,6 +348,14 @@ When space is tight the client drops descriptions first. If the full list and qu
 
 **Watch test.** Two simultaneous sample events returned B from the unmarked Windows A/B/C list and Blue (Recommended) from the Ubuntu color list. The wearer confirmed that only Blue was highlighted. Both workers reported zero errors. The offline test also checked that selecting a different option overrides the recommendation.
 
+## 22. Question previews and configurable deadlines
+
+A generic notification made it hard to decide whether to interrupt other work. Kloot now puts only the question text into the local preview. Notification listeners can see it. Command text stays in the secure activity. The watch supplies a redacted public version for lock screens and still checks the lock before accepting any decision.
+
+The desktop reads [local settings](KLOOT.md#reply-windows) for each send. Questions default to 15 minutes and commands to 5. The encrypted deadline governs the listener and watch. FCM gets a matching delivery lifetime. Dismissals cover the maximum 30-minute window so that an earlier dismissal can suppress a delayed prompt. Worker, launcher and Claude hook safety limits are 1,890, 1,920 and 1,950 seconds respectively. These include startup and cleanup margins.
+
+**Verification.** We sent a synthetic question through the Windows launcher and a simulated command through Ubuntu. Android reported nearly 15 and 5 minutes at delivery. The watch showed the question and omitted the simulated command and directory. Both markers and alerts remained after two minutes. Simulated laptop completion cleared both alerts and returned no decisions. This exercised the installed launchers and workers. A full-duration wait inside a fresh Claude session remains untested.
+
 ## Where to look in the code
 
 | Question | Source |
@@ -355,7 +363,7 @@ When space is tight the client drops descriptions first. If the full list and qu
 | What starts each time Claude invokes Kloot? | [Kloot.java](../client/src/main/java/Kloot.java) |
 | Which requests qualify, and what decision goes back? | [Hook.java](../client/src/main/java/Hook.java) |
 | How are clients enrolled and hooks registered? | [Setup.java](../client/src/main/java/Setup.java) |
-| Where do the 45 seconds, subscription and dismissal live? | [CloudRelay.java](../client/src/main/java/CloudRelay.java) |
+| Where do the deadlines, subscription and dismissal live? | [CloudRelay.java](../client/src/main/java/CloudRelay.java) |
 | How does the watch route simultaneous requests? | [CloudMessages.kt](../app/src/main/java/dev/bavon/orbit/CloudMessages.kt) |
 | What can be tapped directly? | [Questions.kt](../app/src/main/java/dev/bavon/orbit/Questions.kt) and [MainActivity.kt](../app/src/main/java/dev/bavon/orbit/MainActivity.kt) |
 | How are messages protected and writes restricted? | [CloudEnvelope.java](../shared/src/main/java/dev/bavon/orbit/CloudEnvelope.java) and [firestore.rules](../firebase/firestore.rules) |

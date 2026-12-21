@@ -1,4 +1,5 @@
 import dev.bavon.orbit.CloudEnvelope;
+import dev.bavon.orbit.RequestWindow;
 import java.io.*;
 import java.net.URI;
 import java.net.http.*;
@@ -135,10 +136,13 @@ final class CloudRelay implements AutoCloseable {
 
     void dismiss(String id) throws Exception {
         String token = watchToken();
-        deliver(token,"dismiss",cipher.seal("dismiss",id+"|"+(System.currentTimeMillis()+45000)));
+        // A dismissal can arrive before a delayed prompt, even after a config edit.
+        deliver(token,"dismiss",cipher.seal("dismiss",id+"|"+(System.currentTimeMillis()+RequestWindow.MAX_MILLIS)),
+            RequestWindow.MAX_SECONDS);
     }
 
-    String send(String message, Path marker, String id) throws Exception {
+    String send(String message, Path marker, String id, boolean command) throws Exception {
+        int seconds = Timeouts.seconds(Timeouts.FILE, command);
         long start=System.nanoTime();
         String token = watchToken();
         var db = database();
@@ -182,10 +186,10 @@ final class CloudRelay implements AutoCloseable {
                 }
                 ready.get(12,TimeUnit.SECONDS);
                 if (answer.isDone() || (marker != null && !Files.exists(marker))) return "unavailable";
-                long expires = System.currentTimeMillis()+45000;
+                long expires = System.currentTimeMillis()+seconds*1000L;
                 deadline.set(expires);
                 readyMs.set(TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start));
-                push(message, token, id, expires);
+                push(message, token, id, expires, seconds);
                 sends.incrementAndGet();
                 String result = answer.get(Math.max(0,expires-System.currentTimeMillis()),TimeUnit.MILLISECONDS);
                 return System.currentTimeMillis() < expires ? result : "timeout";
@@ -199,17 +203,17 @@ final class CloudRelay implements AutoCloseable {
             }
     }
 
-    private void push(String message, String token, String id, long expires) throws Exception {
+    private void push(String message, String token, String id, long expires, int seconds) throws Exception {
         String packet = cipher.seal("question",id+"|"+expires+"|"+message);
-        deliver(token,"kloot",packet);
+        deliver(token,"kloot",packet,seconds);
     }
 
-    private void deliver(String token, String field, String packet) throws Exception {
+    private void deliver(String token, String field, String packet, int seconds) throws Exception {
         if (packet.length()>3500) throw new IOException("Question too large");
         String json = """
             {"message":{"token":"%s","data":{"client":"%s","%s":"%s"},
-             "android":{"priority":"HIGH","ttl":"45s","restricted_package_name":"dev.bavon.orbit"}}}
-            """.formatted(token,client,field,packet);
+             "android":{"priority":"HIGH","ttl":"%ds","restricted_package_name":"dev.bavon.orbit"}}}
+            """.formatted(token,client,field,packet,seconds);
         request(sender,json);
     }
 }

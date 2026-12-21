@@ -115,11 +115,11 @@ final class Hook {
             if (!Files.exists(marker)) return "";
             long age=System.currentTimeMillis()-Files.getLastModifiedTime(marker).toMillis();
             String id=UUID.fromString(Files.readString(marker)).toString();
-            if (Files.deleteIfExists(marker) && age<110000) relay.dismiss(id);
+            if (Files.deleteIfExists(marker) && age<Timeouts.HOOK_SECONDS*1000L) relay.dismiss(id);
             return "";
         }
         String id=UUID.randomUUID().toString();
-        if (Files.exists(marker) && System.currentTimeMillis()-Files.getLastModifiedTime(marker).toMillis()>120000)
+        if (Files.exists(marker) && System.currentTimeMillis()-Files.getLastModifiedTime(marker).toMillis()>Timeouts.HOOK_SECONDS*1000L)
             Files.deleteIfExists(marker);
         Path temp=Files.createTempFile(Kloot.HOME,"request-",".tmp");
         try {
@@ -127,7 +127,7 @@ final class Hook {
             Files.createLink(marker,temp);
         } finally { Files.deleteIfExists(temp); }
         try {
-            String action=relay.send(request.message().toString(),marker,id);
+            String action=relay.send(request.message().toString(),marker,id,request.shell());
             String result=request.decision(action);
             if (Files.exists(marker) && Files.readString(marker).equals(id) && Files.deleteIfExists(marker)
                     && !result.isEmpty()) return result+"\n";

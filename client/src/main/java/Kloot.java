@@ -28,7 +28,7 @@ public class Kloot {
                 case "--self-test" -> CloudTest.main(args);
                 case "--test","--sample","--cloud-test" -> {
                     String result;
-                    try(var relay=new CloudRelay()){ result=relay.send(SAMPLE,null,UUID.randomUUID().toString()); }
+                    try(var relay=new CloudRelay()){ result=relay.send(SAMPLE,null,UUID.randomUUID().toString(),false); }
                     System.out.println("Kloot: "+result);
                     if (!result.equals("pick-0") && !result.equals("pick-1") && !result.equals("defer")) System.exit(1);
                 }

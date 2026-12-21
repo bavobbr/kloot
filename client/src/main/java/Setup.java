@@ -63,6 +63,7 @@ final class Setup {
         return quote(HOME.resolve("service").resolve(Kloot.WINDOWS?"kloot-hook.exe":"kloot-hook"));
     }
     static void switchHooks(boolean useService) throws Exception {
+        Timeouts.initialize();
         Path settings=Path.of(System.getProperty("user.home"),".claude","settings.json");
         String original=Files.readString(settings);
         var root=JsonParser.parseString(original).getAsJsonObject();
@@ -81,6 +82,10 @@ final class Setup {
                     String cmd=Hook.str(hook,"command");
                     if(!cmd.endsWith(jar) && !cmd.equals(launcher())) continue;
                     found++;
+                    if(event.equals("PermissionRequest") && !new JsonPrimitive(Timeouts.HOOK_SECONDS).equals(hook.get("timeout"))){
+                        hook.addProperty("timeout",Timeouts.HOOK_SECONDS);
+                        changes++;
+                    }
                     if(!cmd.equals(replacement)){hook.addProperty("command",replacement); changes++;}
                 }
             }
@@ -90,6 +95,7 @@ final class Setup {
         System.out.println("Kloot hooks: "+(useService?"service":"standalone"));
     }
     static void install() throws Exception {
+        Timeouts.initialize();
         Path java=Path.of(System.getProperty("java.home"),"bin",Kloot.WINDOWS?"java.exe":"java");
         Path jar=Path.of(Kloot.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         if(!Files.isRegularFile(jar)) throw new IOException("Install from the distribution jar");
@@ -118,7 +124,7 @@ final class Setup {
                 var group=new JsonObject(); group.addProperty("matcher","^(AskUserQuestion|Bash|PowerShell)$");
                 var action=new JsonObject(); action.addProperty("type","command");
                 action.addProperty("command",command);
-                action.addProperty("timeout",event.equals("PermissionRequest")?110:60);
+                action.addProperty("timeout",event.equals("PermissionRequest")?Timeouts.HOOK_SECONDS:60);
                 if(!event.equals("PermissionRequest")) action.addProperty("async",true);
                 var list=new JsonArray(); list.add(action); group.add("hooks",list); keep.add(group);
             }

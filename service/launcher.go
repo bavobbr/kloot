@@ -60,7 +60,12 @@ func main() {
 		return
 	}
 	defer conn.Close()
-	conn.SetDeadline(time.Now().Add(95 * time.Second))
+	// Allow the 30-minute request maximum plus worker setup and cleanup.
+	deadline := 32 * time.Minute
+	if status {
+		deadline = 5 * time.Second
+	}
+	conn.SetDeadline(time.Now().Add(deadline))
 	if binary.Write(conn, binary.BigEndian, uint32(len(data))) != nil {
 		return
 	}
