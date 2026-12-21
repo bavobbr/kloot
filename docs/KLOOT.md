@@ -2,7 +2,7 @@
 
 The same Java 21 client handles Claude Code questions, Bash and PowerShell requests, and notification dismissal on both systems. Keep the entire extracted folder together. The JAR loads its dependencies from lib. This package contains no Firebase credentials.
 
-Question notifications show the question text. Anyone who can see that preview and apps with notification access may read it. Command alerts say **Review a command** and omit the command, shell, folder and computer. Unlock the watch and tap **Review** for details and replies.
+Question notifications show the question and, for simple questions, the answer labels. Anyone who can see that preview and apps with notification access may read it. Command alerts say **Review a command** and omit the command, shell, folder and computer. Unlock to answer. Use **Review** or **Open app** for details.
 
 ## Reply windows
 
@@ -22,7 +22,11 @@ Upgrade the watch, desktop JARs and native launchers together. Run `java -jar kl
 
 ## Choosing an answer
 
-Tap **Review** and scroll through all listed answers in Claude’s order. Green buttons marked **Recommended** indicate Claude’s suggestions. With no recommendation, all answers have the same neutral styling. Tap any option to send it immediately, or **On laptop** to type a custom answer there.
+Expand a simple question and tap a button to answer immediately. A star (★) marks a recommendation. Two choices leave space for **On laptop**. With three, use **Open app** to defer or see the descriptions and computer name. Apps with notification access may see the labels and invoke notification actions while the device is unlocked.
+
+Direct actions require API 31 or newer, two or three distinct labels of at most 20 characters, a question of at most 120 characters and included descriptions of at most 80 characters each. Labels that conflict with system actions stay in the app.
+
+For longer questions, tap **Review** and scroll through all listed answers in Claude’s order. Green buttons marked **Recommended** indicate Claude’s suggestions. With no recommendation, all answers have the same neutral styling. Tap any option to send it immediately, or **On laptop** to type a custom answer there.
 
 Kloot includes descriptions when they fit. It never drops individual choices. If the question and labels together are too large, or a request has previews, ambiguous duplicate labels, multiple questions or multiple selections, use Claude Code directly. Update the watch before upgrading the desktop clients.
 
@@ -48,7 +52,7 @@ Windows example:
 
     powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 -Device DEVICE -Name win-dev -Project PROJECT_ID
 
-4. Unlock the watch, tap **Review** on the theme test and select the suggested answer. On success the installer backs up Claude settings and adds the hooks for your user account. Start a fresh Claude Code session. Turn off Wireless debugging. Your phone's Bluetooth internet connection, Wi-Fi or provisioned LTE can carry subsequent requests.
+4. Unlock the watch, expand the theme test and select the suggested answer. On success the installer backs up Claude settings and adds the hooks for your user account. Start a fresh Claude Code session. Turn off Wireless debugging. Your phone's Bluetooth internet connection, Wi-Fi or provisioned LTE can carry subsequent requests.
 
 For an offline check use `bash install.sh --check` or `.\install.ps1 -Check`. Run the installer with no arguments to retry activation after pairing. For a live sample run `java -jar kloot.jar --test`. The current watch debug build must be installed and its Firestore rules deployed before pairing.
 
@@ -80,7 +84,7 @@ The status line reports the worker PID, initial warm-up result, registration loo
 
 Open a fresh Claude Code session on each computer. Ask Windows Claude to use AskUserQuestion with Dark (Recommended) and Light. Ask Ubuntu Claude to offer Blue (Recommended) and Green. Send both before answering either.
 
-Unlock the watch and open **Review** on each alert. Check the computer name before choosing. Confirm that Windows receives Dark and Ubuntu receives Blue within their respective configured reply windows. To test dismissal, repeat and answer one question on the laptop. Only its matching alert should disappear. If an alert expires, answer in Claude Code.
+Unlock the watch and answer directly or use **Open app** to check the computer name before choosing. Confirm that Windows receives Dark and Ubuntu receives Blue within their respective configured reply windows. To test dismissal, repeat and answer one question on the laptop. Only its matching alert should disappear. If an alert expires, answer in Claude Code.
 
 To revert to per-hook Java, run `java -jar kloot.jar --standalone` from the new extracted package with the same Java installation used by Kloot. Then stop and disable the Windows task, or run `systemctl --user disable --now kloot.service` in Ubuntu. A service restart interrupts pending decisions. Continue those on the laptop.
 

@@ -52,8 +52,11 @@ sequenceDiagram
         F->>W: Deliver encrypted request
         W->>W: Preview question or show generic command alert
         alt Watch answers first
-            W->>W: Unlock and open Review to see computer and request
-            W->>W: Show all choices and mark recommendations in green
+            alt Simple question
+                W->>W: Answer from notification or open full details
+            else Command or complex question
+                W->>W: Review inside Kloot
+            end
             W->>W: Verify unlocked state when answering
             W->>D: Write encrypted decision and ID
             D-->>K: Notify listener
@@ -355,6 +358,14 @@ A generic notification made it hard to decide whether to interrupt other work. K
 The desktop reads [local settings](KLOOT.md#reply-windows) for each send. Questions default to 15 minutes and commands to 5. The encrypted deadline governs the listener and watch. FCM gets a matching delivery lifetime. Dismissals cover the maximum 30-minute window so that an earlier dismissal can suppress a delayed prompt. Worker, launcher and Claude hook safety limits are 1,890, 1,920 and 1,950 seconds respectively. These include startup and cleanup margins.
 
 **Verification.** We sent a synthetic question through the Windows launcher and a simulated command through Ubuntu. Android reported nearly 15 and 5 minutes at delivery. The watch showed the question and omitted the simulated command and directory. Both markers and alerts remained after two minutes. Simulated laptop completion cleared both alerts and returned no decisions. This exercised the installed launchers and workers. A full-duration wait inside a fresh Claude session remains untested.
+
+## 23. Direct answers for simple questions
+
+The first tap expands the Wear OS notification. Short questions offer every choice on the card. A star marks a recommendation. Two choices leave space for **On laptop**. Commands and complex questions retain the full review step.
+
+Each immutable action identifies a request and choice. A non-exported receiver restores that request and checks eligibility. Android requires authentication and the shared answer handler checks the lock, expiry and whether a reply was already sent. Notification access exposes quick labels and can allow an app to invoke a quick action while unlocked. Commands never get a direct decision action.
+
+**Verified on the watch.** Two simultaneous synthetic questions returned Dark to Windows and A to Ubuntu. The wearer confirmed both taps happened directly in notifications. A long label and a simulated command each produced only the Review action. The command details remained private.
 
 ## Where to look in the code
 
