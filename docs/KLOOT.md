@@ -4,6 +4,14 @@ The same Java 21 client handles Claude Code questions, Bash and PowerShell reque
 
 Notifications contain only a generic Review action. Unlock the watch and tap Review to see the computer, question or command and choose a response. All replies require an unlocked watch.
 
+## Relay account
+
+Use a dedicated Firebase project. The client always requests a short-lived access token for `kloot-relay@PROJECT_ID.iam.gserviceaccount.com` through the Google Cloud CLI. Both the HTTP client and Firestore listener use that identity. Failure to mint a token leaves the request on the computer.
+
+For a new project, enable the IAM and IAM Service Account Credentials APIs. Create the service account without keys. Bind a project custom role containing only `cloudmessaging.messages.create`, `datastore.entities.get`, `datastore.entities.delete` and `serviceusage.services.use` to that account. Give the CLI user a second custom role containing only `iam.serviceAccounts.getAccessToken` on that service account. Allow time for grants to propagate.
+
+These Firestore grants cover the database. Keep unrelated data in another project. Impersonation limits the credentials Kloot uses for requests. A process running as the same OS user can still invoke the underlying Google CLI. For isolation, use a separate login with only the token grant. A WSL bridge must accept the extra `--impersonate-service-account` argument and validate the exact account.
+
 ## Add another computer to your watch
 
 1. Install Claude Code, Java 21, the Google Cloud CLI and current Android SDK Platform Tools on the new computer. Windows also uses Git Bash for the Claude hook launcher. Ubuntu needs Bash. On Ubuntu, check that `java -version`, `gcloud version` and `adb version` work in the same terminal. Use a native Linux gcloud installation. Sign in with `gcloud auth login` using an account authorized for the existing Kloot project. Kloot needs permission to send FCM messages, read the paired token, listen to replies and delete consumed reply documents.

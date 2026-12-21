@@ -27,7 +27,7 @@ final class CloudRelay implements AutoCloseable {
     final java.util.concurrent.atomic.AtomicLong sends = new java.util.concurrent.atomic.AtomicLong();
 
     // gcloud may return a previously issued token. Renew periodically and on HTTP 401.
-    private static final class Login extends GoogleCredentials {
+    private final class Login extends GoogleCredentials {
         @Override public AccessToken refreshAccessToken() throws IOException {
             try {
                 return new AccessToken(accessToken(),new Date(System.currentTimeMillis()+20*60_000L));
@@ -77,10 +77,13 @@ final class CloudRelay implements AutoCloseable {
         http.close();
     }
 
-    private static String accessToken() throws Exception {
+    private String accessToken() throws Exception {
         var executable=Path.of(Files.readString(HOME.resolve("gcloud.path")).trim());
         if (!executable.isAbsolute() || !Files.isRegularFile(executable)) throw new IOException("Missing gcloud");
-        Process proc = new ProcessBuilder(executable.toString(),"auth","print-access-token","--quiet")
+        // Never fall back to the operator's administrative token.
+        String identity = "kloot-relay@" + project + ".iam.gserviceaccount.com";
+        Process proc = new ProcessBuilder(executable.toString(),"auth","print-access-token","--quiet",
+                "--impersonate-service-account=" + identity)
             .redirectError(ProcessBuilder.Redirect.DISCARD).start();
         try {
             if (!proc.waitFor(16,TimeUnit.SECONDS) || proc.exitValue()!=0)

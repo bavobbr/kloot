@@ -1,9 +1,24 @@
 import java.util.Properties
 
+buildscript {
+    dependencies {
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+        // Keep vulnerable transitive build tools off the plugin classpath.
+        constraints {
+            classpath("com.google.guava:guava:33.8.0-jre")
+            classpath("org.apache.commons:commons-lang3:3.20.0")
+            classpath("org.bitbucket.b_c:jose4j:0.9.7")
+            classpath("org.bouncycastle:bcpkix-jdk18on:1.87")
+            classpath("org.bouncycastle:bcprov-jdk18on:1.87")
+            classpath("org.bouncycastle:bcutil-jdk18on:1.87")
+            classpath("org.jdom:jdom2:2.0.6.1")
+        }
+    }
+}
+
 plugins {
-    id("com.android.application") version "8.9.2"
-    id("org.jetbrains.kotlin.android") version "2.1.20"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.1.20"
+    id("com.android.application") version "9.1.1"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
 }
 
 // Keep generated DEX files out of the OneDrive-synced project folder.
@@ -39,9 +54,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
-kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+
 
 dependencies {
+    implementation("com.google.guava:guava:33.8.0-android")
     implementation(platform("com.google.firebase:firebase-bom:33.16.0"))
     implementation("com.google.firebase:firebase-messaging")
     implementation("com.google.firebase:firebase-auth")

@@ -309,6 +309,14 @@ The private repository holds source and benchmark records. Each installation kee
 
 Notification listeners can read the contents of private notifications even when the lock screen hides them. A generic Review action now opens the matching request in the secure activity. This costs one extra tap for suggested answers. The answer handler checks the device lock for every reply, including on API 30. We removed the broadcast reply path.
 
+## 19. Short-lived relay credentials
+
+The original relay passed the CLI user's token to Firestore and FCM. When that user owns the project, a leaked token carries administrative permissions. The worker now asks the CLI for a short-lived token for a dedicated relay service account. A failed refresh never falls back to the operator's token. Both the HTTP client and Firestore listener use the same credentials. Every send still reads the latest watch registration.
+
+The relay can read and delete documents in the dedicated project, send pushes and consume the APIs. It cannot change IAM or create or update documents. This distinction matters because the desktop uses Google Cloud IAM and the watch uses Firebase rules. The desktop login itself retains its existing access. See the [relay setup](KLOOT.md#relay-account) for the account boundary.
+
+**Dependency checks.** Scan both runtime classpaths and the Android plugin classpath. Updating the app libraries alone leaves build dependencies unchanged. Test a real build after applying constraints because a successful dependency resolution does not establish binary compatibility.
+
 ## Where to look in the code
 
 | Question | Source |
