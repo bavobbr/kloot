@@ -247,3 +247,7 @@ cd "$package"
 | [install](install) | Installers packaged at the root of the portable ZIP |
 | [firebase](firebase) | Local configuration helpers and Firestore rules template |
 | [benchmarks](benchmarks) | Historical startup and worker experiments |
+
+## License
+
+Kloot is available under the [MIT License](LICENSE).
