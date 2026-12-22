@@ -16,7 +16,7 @@ if (!(Test-Path $gc)) { $gc=(Get-Command gcloud.cmd).Source }
 [IO.File]::WriteAllText("$dir\gcloud.path",$gc)
 if ($Device) {
     Invoke-KlootClient --pair $Device $Name $Project
-    Start-Sleep 5
+    Start-Sleep -Seconds 5
 } elseif (!(Test-Path "$dir\client.properties")) { throw 'Supply -Device, -Name and -Project' }
 Write-Host 'Tap either reply on the Kloot theme test to activate.'
 Invoke-KlootClient --test

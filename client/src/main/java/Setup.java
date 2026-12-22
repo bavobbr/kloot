@@ -3,6 +3,7 @@ import java.io.*;
 import java.nio.file.*;
 import java.security.SecureRandom;
 import java.util.*;
+import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
@@ -82,8 +83,8 @@ final class Setup {
                     String cmd=Hook.str(hook,"command");
                     if(!cmd.endsWith(jar) && !cmd.equals(launcher())) continue;
                     found++;
-                    if(event.equals("PermissionRequest") && !new JsonPrimitive(Timeouts.HOOK_SECONDS).equals(hook.get("timeout"))){
-                        hook.addProperty("timeout",Timeouts.HOOK_SECONDS);
+                    if(event.equals("PermissionRequest") && !new JsonPrimitive(Timeouts.HOOK_LIMIT.toSeconds()).equals(hook.get("timeout"))){
+                        hook.addProperty("timeout",Timeouts.HOOK_LIMIT.toSeconds());
                         changes++;
                     }
                     if(!cmd.equals(replacement)){hook.addProperty("command",replacement); changes++;}
@@ -124,7 +125,7 @@ final class Setup {
                 var group=new JsonObject(); group.addProperty("matcher","^(AskUserQuestion|Bash|PowerShell)$");
                 var action=new JsonObject(); action.addProperty("type","command");
                 action.addProperty("command",command);
-                action.addProperty("timeout",event.equals("PermissionRequest")?Timeouts.HOOK_SECONDS:60);
+                action.addProperty("timeout",event.equals("PermissionRequest")?Timeouts.HOOK_LIMIT.toSeconds():Duration.ofMinutes(1).toSeconds());
                 if(!event.equals("PermissionRequest")) action.addProperty("async",true);
                 var list=new JsonArray(); list.add(action); group.add("hooks",list); keep.add(group);
             }

@@ -25,6 +25,6 @@ systemctl --user daemon-reload
 systemctl --user enable --now kloot.service
 for i in {1..30}; do
     if "$dir/kloot-hook" --status | grep '^pid='; then exit 0; fi
-    sleep .5
+    sleep 0.5s
 done
 exit 1

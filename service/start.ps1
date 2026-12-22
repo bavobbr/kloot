@@ -10,7 +10,7 @@ $existing=Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
 if ($existing) {
     if ($existing.Actions.Arguments -ne "-jar `"$dir\kloot.jar`" --service") { throw 'Task name already in use' }
     Stop-ScheduledTask -TaskName $name
-    Start-Sleep 2
+    Start-Sleep -Seconds 2
 }
 Copy-Item "$root\lib","$root\kloot.jar" $dir -Recurse -Force
 Copy-Item "$PSScriptRoot\bin\kloot-windows" "$dir\kloot-hook.exe" -Force

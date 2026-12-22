@@ -31,7 +31,7 @@ final class CloudRelay implements AutoCloseable {
     private final class Login extends GoogleCredentials {
         @Override public AccessToken refreshAccessToken() throws IOException {
             try {
-                return new AccessToken(accessToken(),new Date(System.currentTimeMillis()+20*60_000L));
+                return new AccessToken(accessToken(),new Date(System.currentTimeMillis()+Duration.ofMinutes(20).toMillis()));
             } catch (Exception ex) {
                 if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
                 throw new IOException("Google login unavailable",ex);
@@ -137,12 +137,12 @@ final class CloudRelay implements AutoCloseable {
     void dismiss(String id) throws Exception {
         String token = watchToken();
         // A dismissal can arrive before a delayed prompt, even after a config edit.
-        deliver(token,"dismiss",cipher.seal("dismiss",id+"|"+(System.currentTimeMillis()+RequestWindow.MAX_MILLIS)),
-            RequestWindow.MAX_SECONDS);
+        deliver(token,"dismiss",cipher.seal("dismiss",id+"|"+(System.currentTimeMillis()+RequestWindow.MAX.toMillis())),
+            RequestWindow.MAX);
     }
 
     String send(String message, Path marker, String id, boolean command) throws Exception {
-        int seconds = Timeouts.seconds(Timeouts.FILE, command);
+        Duration timeout = Timeouts.read(Timeouts.FILE, command);
         long start=System.nanoTime();
         String token = watchToken();
         var db = database();
@@ -186,10 +186,10 @@ final class CloudRelay implements AutoCloseable {
                 }
                 ready.get(12,TimeUnit.SECONDS);
                 if (answer.isDone() || (marker != null && !Files.exists(marker))) return "unavailable";
-                long expires = System.currentTimeMillis()+seconds*1000L;
+                long expires = System.currentTimeMillis()+timeout.toMillis();
                 deadline.set(expires);
                 readyMs.set(TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start));
-                push(message, token, id, expires, seconds);
+                push(message, token, id, expires, timeout);
                 sends.incrementAndGet();
                 String result = answer.get(Math.max(0,expires-System.currentTimeMillis()),TimeUnit.MILLISECONDS);
                 return System.currentTimeMillis() < expires ? result : "timeout";
@@ -203,17 +203,17 @@ final class CloudRelay implements AutoCloseable {
             }
     }
 
-    private void push(String message, String token, String id, long expires, int seconds) throws Exception {
+    private void push(String message, String token, String id, long expires, Duration timeout) throws Exception {
         String packet = cipher.seal("question",id+"|"+expires+"|"+message);
-        deliver(token,"kloot",packet,seconds);
+        deliver(token,"kloot",packet,timeout);
     }
 
-    private void deliver(String token, String field, String packet, int seconds) throws Exception {
+    private void deliver(String token, String field, String packet, Duration timeout) throws Exception {
         if (packet.length()>3500) throw new IOException("Question too large");
         String json = """
             {"message":{"token":"%s","data":{"client":"%s","%s":"%s"},
              "android":{"priority":"HIGH","ttl":"%ds","restricted_package_name":"dev.bavon.orbit"}}}
-            """.formatted(token,client,field,packet,seconds);
+            """.formatted(token,client,field,packet,timeout.toSeconds());
         request(sender,json);
     }
 }

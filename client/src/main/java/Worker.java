@@ -21,7 +21,7 @@ final class Worker {
         var timeout=timer.schedule(()->{
             thread.interrupt();
             try {channel.close();}catch(IOException ignored){}
-        },Timeouts.WORKER_SECONDS,TimeUnit.SECONDS);
+        },Timeouts.WORKER_LIMIT.toSeconds(),TimeUnit.SECONDS);
         try(channel) {
             var in=new DataInputStream(Channels.newInputStream(channel));
             int n=in.readInt();

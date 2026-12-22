@@ -8,6 +8,11 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+
+private fun doublePulse(pulse: Duration, pause: Duration) =
+    longArrayOf(0L, pulse.inWholeMilliseconds, pause.inWholeMilliseconds, pulse.inWholeMilliseconds)
 
 
 
@@ -48,8 +53,8 @@ class QuickAnswerReceiver : BroadcastReceiver() {
 
 internal fun showQuestion(ctx: Context, pending: Question) {
         val id = pending.tag
-        val remaining = pending.expires - System.currentTimeMillis()
-        check(remaining > 0)
+        val remainingMillis = pending.expires - System.currentTimeMillis()
+        check(remainingMillis > 0)
         val manager = ctx.manager
         check(manager.areNotificationsEnabled())
         manager.createNotificationChannel(NotificationChannel(
@@ -57,7 +62,7 @@ internal fun showQuestion(ctx: Context, pending: Question) {
         ).apply {
             setSound(null, null)
             enableVibration(true)
-            vibrationPattern = longArrayOf(0, 170, 100, 170)
+            vibrationPattern = doublePulse(170.milliseconds, 100.milliseconds)
             lockscreenVisibility = Notification.VISIBILITY_PRIVATE
         })
         check(manager.getNotificationChannel(CHANNEL).importance != NotificationManager.IMPORTANCE_NONE)
@@ -83,7 +88,7 @@ internal fun showQuestion(ctx: Context, pending: Question) {
             .setCategory(Notification.CATEGORY_MESSAGE)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setLocalOnly(true).setAllowSystemGeneratedContextualActions(false)
-            .setTimeoutAfter(remaining)
+            .setTimeoutAfter(remainingMillis)
         val choices = pending.quickChoices()
         if (choices.isEmpty() || Build.VERSION.SDK_INT < 31) {
             notification.addAction(Notification.Action.Builder(null, "Review", view).build())
@@ -107,7 +112,7 @@ internal fun showQuestion(ctx: Context, pending: Question) {
                 channel.shouldVibrate() &&
                 manager.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL &&
                 ctx.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_SILENT) {
-                val effect = VibrationEffect.createWaveform(longArrayOf(0, 320, 160, 320), -1)
+                val effect = VibrationEffect.createWaveform(doublePulse(320.milliseconds, 160.milliseconds), -1)
                 val audio = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()
                 @Suppress("DEPRECATION")
                 ctx.getSystemService(Vibrator::class.java).vibrate(effect, audio)

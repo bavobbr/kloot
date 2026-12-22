@@ -7,12 +7,12 @@ class CloudTest {
     public static void main(String[] args) throws Exception {
         var config=Files.createTempFile("kloot-window-", ".properties");
         try {
-            if(Timeouts.seconds(config,false)!=900 || Timeouts.seconds(config,true)!=300) throw new AssertionError();
+            if(Timeouts.read(config,false).toSeconds()!=900 || Timeouts.read(config,true).toSeconds()!=300) throw new AssertionError();
             Files.writeString(config,"questionMinutes=30\ncommandMinutes=1\n");
-            if(Timeouts.seconds(config,false)!=1800 || Timeouts.seconds(config,true)!=60) throw new AssertionError();
+            if(Timeouts.read(config,false).toSeconds()!=1800 || Timeouts.read(config,true).toSeconds()!=60) throw new AssertionError();
             for(String invalid:List.of("0","31","-1","abc")){
                 Files.writeString(config,"commandMinutes="+invalid);
-                try { Timeouts.seconds(config,true); throw new AssertionError(); }
+                try { Timeouts.read(config,true); throw new AssertionError(); }
                 catch(java.io.IOException expected) { }
             }
         } finally { Files.deleteIfExists(config); }

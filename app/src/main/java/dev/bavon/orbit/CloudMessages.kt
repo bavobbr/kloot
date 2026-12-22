@@ -14,6 +14,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.tasks.await
 import org.json.JSONObject
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class Question(val id: String, val data: JSONObject, val expires: Long, val client: String) {
     val tag = if (client.isEmpty()) id else "$client.$id"
@@ -95,7 +96,7 @@ internal object CloudInbox {
         val (id, time, body) = envelope(c,client).open("question", packet).split('|', limit = 3)
         require(UUID.fromString(id).toString() == id)
         val expiry = time.toLong()
-        require(expiry - System.currentTimeMillis() in 1..RequestWindow.WITH_CLOCK_SKEW)
+        require(expiry - System.currentTimeMillis() in 1..RequestWindow.WITH_CLOCK_SKEW.toMillis())
         val data = JSONObject(body)
         if (data.has("shell")) {
             require(data.getString("shell") in setOf("Bash","PowerShell"))
@@ -117,7 +118,7 @@ internal object CloudInbox {
 
     private fun track(c: Context, q: Question) {
         scope.launch {
-            delay((q.expires - System.currentTimeMillis()).coerceAtLeast(0))
+            delay((q.expires - System.currentTimeMillis()).coerceAtLeast(0).milliseconds)
             clear(c, q)
         }
     }
@@ -138,7 +139,7 @@ internal object CloudInbox {
             val (key, time) = envelope(c,client).open("dismiss", packet).split('|', limit = 2)
             require(UUID.fromString(key).toString() == key)
             val end = time.toLong()
-            require(end - System.currentTimeMillis() in 1..RequestWindow.WITH_CLOCK_SKEW)
+            require(end - System.currentTimeMillis() in 1..RequestWindow.WITH_CLOCK_SKEW.toMillis())
             key to end
         }.getOrNull() ?: return
         val tag = if (client.isEmpty()) id else "$client.$id"
@@ -206,7 +207,7 @@ internal object CloudInbox {
                 val value = envelope(c,q.client).seal("reply", "${q.id}|$choice")
                 val path = if (q.client.isEmpty()) "watches/$uid/replies/latest"
                     else "watches/$uid/clients/${q.client}/replies/${q.id}"
-                withTimeout(8000) {
+                withTimeout(8000.milliseconds) {
                     FirebaseFirestore.getInstance().document(path)
                         .set(mapOf("sealed" to value)).await()
                 }
