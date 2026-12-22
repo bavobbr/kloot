@@ -12,6 +12,8 @@ Kloot handles blocking Claude Code permission prompts for `AskUserQuestion`, `Ba
 
 Use a trusted computer and watch. The debug build allows an authorized ADB client to read pairing material. Disable debugging after enrollment. The watch decrypts questions locally and puts question text and short answer labels into notifications. Notification listeners can see that content and may invoke quick answers on an unlocked watch. Commands require review inside Kloot. Review the exact command and directory before allowing it.
 
+Screenshots inside the watch app are blocked by default. For a demo, see [Allow screenshots](docs/KLOOT.md#screenshots-on-the-watch).
+
 ## First installation
 
 The walkthrough uses PowerShell 7 on Windows for the initial build and setup. The resulting ZIP supports x86-64 Windows and Ubuntu, including WSL. For an Ubuntu-only build, see [Ubuntu build notes](#ubuntu-build-notes). If the watch already runs Kloot and shows **Cloud ready**, use the same project and skip to [desktop enrollment](#6-enroll-each-computer).

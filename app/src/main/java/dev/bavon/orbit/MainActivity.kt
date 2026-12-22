@@ -3,6 +3,7 @@ package dev.bavon.orbit
 import android.os.Bundle
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,9 +26,16 @@ import androidx.wear.compose.material.*
 
 
 class MainActivity : ComponentActivity() {
+    private fun allowScreenshots(allowed: Boolean) {
+        if (allowed) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        val settings = getSharedPreferences("settings", MODE_PRIVATE)
+        val initial = settings.getBoolean("allowScreenshots", false)
+        allowScreenshots(initial)
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -34,12 +43,53 @@ class MainActivity : ComponentActivity() {
 
         CloudInbox.select(applicationContext, intent.data?.lastPathSegment)
         CloudInbox.register(applicationContext)
-        setContent { MaterialTheme { Inbox() } }
+        setContent {
+            MaterialTheme {
+                var showSettings by rememberSaveable { mutableStateOf(false) }
+                var allowed by remember { mutableStateOf(initial) }
+                if (showSettings) {
+                    BackHandler { showSettings = false }
+                    ScreenshotSettings(allowed, { enabled ->
+                        allowScreenshots(enabled)
+                        settings.edit().putBoolean("allowScreenshots", enabled).apply()
+                        allowed = enabled
+                    }, { showSettings = false })
+                } else {
+                    Inbox { showSettings = true }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun Inbox() {
+private fun ScreenshotSettings(allowed: Boolean, change: (Boolean) -> Unit, close: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxWidth(.80f).verticalScroll(rememberScrollState()).padding(vertical = 36.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Settings", color = Color.White, fontSize = 17.sp)
+            ToggleChip(
+                checked = allowed,
+                onCheckedChange = change,
+                label = { Text("Allow screenshots", fontSize = 13.sp) },
+                toggleControl = { Switch(checked = allowed) },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text("When on, screenshots and recordings can include questions and commands.",
+                color = Color.LightGray, fontSize = 12.sp, textAlign = TextAlign.Center)
+            Chip(onClick = close, label = { Text("Done") })
+        }
+    }
+}
+
+@Composable
+private fun SettingsButton(open: () -> Unit) {
+    Chip(onClick = open, label = { Text("Settings") }, colors = ChipDefaults.secondaryChipColors())
+}
+
+@Composable
+private fun Inbox(openSettings: () -> Unit) {
     val mint = Color(0xFF81F1CF)
     val pending by InboxState.active.collectAsState()
 
@@ -80,6 +130,7 @@ private fun Inbox() {
                     colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFF202729))) {
                     Text("On laptop", color = Color.White)
                 }
+                SettingsButton(openSettings)
                 return@Column
             }
             q?.optString("project")?.takeIf { it.isNotBlank() }?.let {
@@ -123,6 +174,7 @@ private fun Inbox() {
                     textAlign = TextAlign.Center)
 
             }
+            SettingsButton(openSettings)
         }
         }
     }

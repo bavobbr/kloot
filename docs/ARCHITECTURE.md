@@ -373,6 +373,10 @@ Kloot helps Claude continue an active task when it needs a decision. A button ca
 
 In the Tea/Coffee test, Claude Desktop on Ubuntu called `mcp__ccd_turn__wrap_up`. We observed `PreToolUse`, `PostToolUse` and then `Stop` while the choices were still visible. The click produced a later `UserPromptSubmit`. We saw neither `PermissionRequest` nor `Elicitation` for that prompt. This observation applies to the tested workflow. The production hook filter remains limited to `AskUserQuestion`, `Bash` and `PowerShell`.
 
+## 25. Screenshot protection on the watch
+
+The watch sets Android's `FLAG_SECURE` before displaying Kloot unless the wearer has enabled **Allow screenshots** in [Settings](KLOOT.md#screenshots-on-the-watch). The preference is local to the watch and applies to the whole app, including command review. Changing it updates the active window immediately. It has no effect on notification content, Firebase messages or the lock check for replies.
+
 ## Where to look in the code
 
 | Question | Source |

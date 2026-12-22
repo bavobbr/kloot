@@ -4,6 +4,12 @@ The same Java 21 client handles Claude Code questions, Bash and PowerShell reque
 
 Question notifications show the question and, for simple questions, the answer labels. Anyone who can see that preview and apps with notification access may read it. Command alerts say **Review a command** and omit the command, shell, folder and computer. Unlock to answer. Use **Review** or **Open app** for details.
 
+## Screenshots on the watch
+
+Open Kloot, scroll to **Settings**, turn on **Allow screenshots** and tap **Done**. You can also reach Settings below the actions on a pending request. The switch is off by default. It takes effect immediately and stays set on this watch across restarts.
+
+While enabled, screenshots and screen recordings can include real questions, commands and project details. Turn it off again after capturing a safe example. This setting applies to the app window only. Notification previews and the unlock requirement for replies stay unchanged.
+
 ## Reply windows
 
 Edit the plain-text file for each computer. Kloot reads it for every new request. No restart is required for edits. Requests already sent keep their original deadline.
