@@ -100,12 +100,29 @@ To revert to per-hook Java, run `java -jar kloot.jar --standalone` from the new 
 - Kloot uses PermissionRequest for one single-choice question or an individual Bash or PowerShell permission prompt. Only an explicit watch reply makes a decision. Commands require review inside Kloot. At most 64 printable ASCII characters are allowed for a command and 120 for its directory. Background, sandbox override, unknown execution options, multiline commands, several shell operators and common secret patterns stay on the desktop. Filters cannot detect every sensitive argument. Check the computer name, directory and command.
 - The watch holds separate alerts. Open the matching notification to review each request. The desktop subscribes to one private reply path before sending a push with the matching deadline. The watch encrypts the reply under that computer's key. Consumed replies are deleted on a best-effort basis. Late or interrupted deliveries can leave encrypted documents behind.
 - PostToolUse and PostToolUseFailure dismiss matching alerts. PermissionRequest omits the tool ID, so identical overlapping requests in a single session share a marker. A duplicate stays on the desktop. A command may only report completion when it finishes. If no completion arrives, the watch alert expires.
-- Claude must actually request permission. Automatically approved operations and end-of-turn suggestions such as `mcp__ccd_turn__wrap_up` do not go to the watch. The installer registers no diagnostic probes.
+- Automatically approved operations do not generate permission prompts. The installer registers no diagnostic probes.
+
+## End-of-turn questions
+
+Experimental. Update the watch app and both service binaries before enabling this feature. Use a Claude Code version supporting `asyncRewake`. Service installation registers two user-wide background hooks. Restart Claude sessions after changing hooks. In the existing `timeouts.properties` file, set:
+
+```properties
+wrapUpMode=blocked
+wrapUpDelaySeconds=15
+```
+
+Use `off` (default), `blocked` (only explicit boolean true), or `all` (all eligible questions). Delay is 0–999 seconds before sending. The question reply window starts at delivery preparation. Changes apply to new requests. Switching to standalone removes the two background hooks.
+
+The watch only shows **Review a follow-up question** in the notification. Open Kloot to see the question, project, labels and any option descriptions. Text-only choices are supported, including a single choice. Subagents, app actions, step lists, oversized or potentially sensitive text stay on the laptop. The first choice is not automatically a recommendation. Treat the options as potentially sensitive even with filtering.
+
+A watch choice sends background feedback to Claude via `PostToolUse` and exit 2. This can start another turn. It does not click a Desktop button or grant command permission. **Desktop buttons may remain active.** Avoid answering twice. Ordinary same-session input withdraws the alert through asynchronous `UserPromptSubmit`. A simultaneous click can race with a watch reply. A newer wrap-up replaces the older one. Expiry and **On laptop** return no feedback.
+
+For Windows hosts where the native launcher cannot run, use `-Service -JavaClient` with install.ps1. On upgrade, use `.\service\start.ps1 -JavaClient` then `java -jar kloot.jar --install-java-service`. This starts a small Java client per hook and still reuses the service's Firebase connections. Check the service with `java -jar "$env:LOCALAPPDATA\Android\Kloot\service\kloot.jar" --ipc-status` in PowerShell. If the service is down, the Java client returns silently. Restart the scheduled task to resume delivery.
 
 ## Disable Kloot
 
 1. Finish any pending requests. Back up `~/.claude/settings.json` in each environment where Kloot was installed.
-2. In `PermissionRequest`, `PostToolUse` and `PostToolUseFailure`, remove only the command entries for Kloot. The service uses `kloot-hook.exe` on Windows or `kloot-hook` on Ubuntu. Standalone mode runs `kloot.jar --hook`. Preserve other hooks in the same groups. Restart Claude Code. Restoring an old settings backup can undo unrelated changes.
+2. In `PermissionRequest`, `PostToolUse`, `PostToolUseFailure` and `UserPromptSubmit`, remove only the command entries for Kloot. The service uses `kloot-hook.exe` on Windows or `kloot-hook` on Ubuntu, optionally with `--wrap`. Java transport uses `kloot.jar --ipc` or `--ipc-wrap`. Standalone mode runs `kloot.jar --hook`. Preserve other hooks in the same groups. Restart Claude Code. Restoring an old settings backup can undo unrelated changes.
 3. If you enabled a service, disable it too. Stopping it alone leaves automatic startup enabled.
 
 Windows PowerShell

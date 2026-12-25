@@ -1,3 +1,4 @@
+param([switch]$JavaClient)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $dir="$env:LOCALAPPDATA\Android\Kloot\service"
@@ -23,7 +24,11 @@ Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settin
 Start-ScheduledTask -TaskName $name
 for ($i=0;$i -lt 30;$i++) {
     Start-Sleep -Milliseconds 500
-    $health = & "$dir\kloot-hook.exe" --status
+    if ($JavaClient) {
+        $health = & (Join-Path (Split-Path $java) 'java.exe') -jar "$dir\kloot.jar" --ipc-status 2>$null
+    } else {
+        $health = & "$dir\kloot-hook.exe" --status
+    }
     if ($health -match '^pid=') {Write-Output $health; return}
 }
 throw 'Worker did not respond'

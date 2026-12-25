@@ -64,6 +64,44 @@ final class Setup {
         return quote(HOME.resolve("service").resolve(Kloot.WINDOWS?"kloot-hook.exe":"kloot-hook"));
     }
     static void switchHooks(boolean useService) throws Exception {
+        switchHooks(useService,false);
+    }
+    static String ipc(){
+        return quote(Path.of(System.getProperty("java.home"),"bin",Kloot.WINDOWS?"java.exe":"java"))
+            +" -jar "+quote(HOME.resolve("service/kloot.jar"))+" --ipc";
+    }
+    static boolean background(JsonObject hooks,String command){
+        String before=hooks.toString();
+        for(String event:List.of("PreToolUse","PermissionRequest","PostToolUse","PostToolUseFailure","UserPromptSubmit")){
+            var keep=new JsonArray();
+            if(hooks.has(event)) for(var group:hooks.getAsJsonArray(event)){
+                var match=group.getAsJsonObject();
+                if(!match.has("hooks")){ keep.add(group); continue; }
+                var others=new JsonArray();
+                for(var entry:match.getAsJsonArray("hooks")){
+                    String cmd=Hook.str(entry.getAsJsonObject(),"command");
+                    boolean probe=("^"+WrapUp.TOOL+"$").equals(Hook.str(match,"matcher"))
+                        && cmd.equals("bash "+quote(HOME.resolve("wrap-up-probe.sh"))+" "+event);
+                    if(!probe && !cmd.equals(launcher()+" --wrap") && !cmd.equals(ipc()+"-wrap")) others.add(entry);
+                }
+                if(!others.isEmpty()){match.add("hooks",others);keep.add(match);}
+            }
+            boolean wake=event.equals("PostToolUse");
+            if(command!=null && (wake || event.equals("UserPromptSubmit"))){
+                var match=new JsonObject();
+                if(wake) match.addProperty("matcher","^"+WrapUp.TOOL+"$");
+                var action=new JsonObject();
+                action.addProperty("type","command");
+                action.addProperty("command",command);
+                action.addProperty(wake?"asyncRewake":"async",true);
+                action.addProperty("timeout",wake?Timeouts.HOOK_LIMIT.toSeconds():10);
+                var list=new JsonArray();list.add(action);match.add("hooks",list);keep.add(match);
+            }
+            if(keep.isEmpty()) hooks.remove(event); else hooks.add(event,keep);
+        }
+        return !before.equals(hooks.toString());
+    }
+    static void switchHooks(boolean useService,boolean javaClient) throws Exception {
         Timeouts.initialize();
         Path settings=Path.of(System.getProperty("user.home"),".claude","settings.json");
         String original=Files.readString(settings);
@@ -71,7 +109,7 @@ final class Setup {
         var hooks=root.getAsJsonObject("hooks");
         Path java=Path.of(System.getProperty("java.home"),"bin",Kloot.WINDOWS?"java.exe":"java");
         String jar=" -jar "+quote(HOME.resolve("app/kloot.jar"))+" --hook";
-        String replacement=useService?launcher():quote(java)+jar;
+        String replacement=useService?(javaClient?ipc():launcher()):quote(java)+jar;
         int changes=0;
         for(String event:List.of("PermissionRequest","PostToolUse","PostToolUseFailure")){
             int found=0;
@@ -81,7 +119,7 @@ final class Setup {
                 for(var entry:match.getAsJsonArray("hooks")){
                     var hook=entry.getAsJsonObject();
                     String cmd=Hook.str(hook,"command");
-                    if(!cmd.endsWith(jar) && !cmd.equals(launcher())) continue;
+                    if(!cmd.endsWith(jar) && !cmd.equals(launcher()) && !cmd.equals(ipc())) continue;
                     found++;
                     if(event.equals("PermissionRequest") && !new JsonPrimitive(Timeouts.HOOK_LIMIT.toSeconds()).equals(hook.get("timeout"))){
                         hook.addProperty("timeout",Timeouts.HOOK_LIMIT.toSeconds());
@@ -92,6 +130,7 @@ final class Setup {
             }
             if(found!=1) throw new IOException("Expected one Kloot hook for "+event);
         }
+        if(background(hooks,useService?(javaClient?ipc()+"-wrap":launcher()+" --wrap"):null)) changes++;
         if(changes!=0) saveSettings(settings,original,root);
         System.out.println("Kloot hooks: "+(useService?"service":"standalone"));
     }
@@ -107,6 +146,7 @@ final class Setup {
         var root=JsonParser.parseString(original).getAsJsonObject();
         if(!root.has("hooks")) root.add("hooks",new JsonObject());
         var hooks=root.getAsJsonObject("hooks");
+        background(hooks,null);
         for(String event:List.of("PreToolUse","PermissionRequest","PostToolUse","PostToolUseFailure")) {
             var keep=new JsonArray();
             if(hooks.has(event)) for(var group:hooks.getAsJsonArray(event)) {
@@ -117,7 +157,7 @@ final class Setup {
                     String cmd=Hook.str(entry.getAsJsonObject(),"command");
                     boolean old=Kloot.WINDOWS && (cmd.endsWith("-File \""+HOME.resolve("ClaudeCommand.ps1")+"\"") ||
                         cmd.endsWith("-File \""+HOME.resolve("ClaudeQuestion.ps1")+"\""));
-                    if(!old && !cmd.equals(launcher()) && !cmd.equals(command) && !cmd.endsWith(" -jar "+quote(jar)+" --hook")) others.add(entry);
+                    if(!old && !cmd.equals(ipc()) && !cmd.equals(launcher()) && !cmd.equals(command) && !cmd.endsWith(" -jar "+quote(jar)+" --hook")) others.add(entry);
                 }
                 if(!others.isEmpty()){ match.add("hooks",others); keep.add(match); }
             }

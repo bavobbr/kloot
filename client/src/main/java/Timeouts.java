@@ -17,6 +17,9 @@ final class Timeouts {
                 # Whole minutes from 1 through 30. Applies to new requests immediately.
                 questionMinutes=15
                 commandMinutes=5
+                # Service only: off, blocked or all. Delay in seconds (0-999).
+                wrapUpMode=off
+                wrapUpDelaySeconds=15
                 """, UTF_8, StandardOpenOption.CREATE_NEW);
         } catch (FileAlreadyExistsException keepUserSettings) { }
     }

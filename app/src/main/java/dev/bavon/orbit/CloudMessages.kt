@@ -34,7 +34,7 @@ class CloudMessages : FirebaseMessagingService() {
             CloudInbox.dismiss(applicationContext, message.data["client"].orEmpty(), it)
             return
         }
-        val packet = message.data["kloot"] ?: return
+        val packet = message.data["kloot"] ?: message.data["wrapUp"] ?: return
         CloudInbox.receive(applicationContext, message.data["client"].orEmpty(), packet)
     }
 }
@@ -106,7 +106,8 @@ internal object CloudInbox {
             require(data.getString("question").isNotBlank())
             if (data.has("options")) {
                 val options = data.getJSONArray("options")
-                require(options.length() >= 2)
+                if (data.optBoolean("wrapUp")) require(options.length() in 1..4)
+                else require(options.length() >= 2)
                 for (i in 0 until options.length()) {
                     require(options.getJSONObject(i).getString("label").isNotBlank())
                 }

@@ -64,7 +64,49 @@ class CloudTest {
            !bash.decision("pick-0").isEmpty() ||
            Hook.parse(ask.replace("Green","Blue"))!=null ||
            Hook.parse(ask.replace("\"options\"","\"multiSelect\":true,\"options\""))!=null) throw new AssertionError();
-        System.out.println("Passed encryption, expiry, hook matching, single-choice and command decision tests.");
+        wrapTests();
+        System.out.println("Passed encryption, expiry, hook matching, choice, command and wrap-up tests.");
+    }
+    static void wrapTests() throws Exception {
+        var event=com.google.gson.JsonParser.parseString("""
+            {"tool_name":"mcp__ccd_turn__wrap_up","tool_input":{"ask":"Which drink?",
+             "actions":[{"label":"Tea"},{"label":"Coffee","line":"With milk."}]}}
+            """).getAsJsonObject();
+        var input=event.getAsJsonObject("tool_input");
+        if(WrapUp.question(event,"blocked")!=null || WrapUp.question(event,"all")==null) throw new AssertionError();
+        input.addProperty("blocked",true);
+        var msg=WrapUp.question(event,"blocked");
+        String reply=WrapUp.feedback(msg,"pick-1");
+        if(!reply.startsWith("WAKE\n") || !reply.contains("Coffee") || !reply.contains("With milk.")
+            || reply.contains("Tea") || !WrapUp.feedback(msg,"pick-2").isEmpty()
+            || !WrapUp.feedback(msg,"defer").isEmpty() || WrapUp.question(event,"off")!=null) throw new AssertionError();
+        var actions=input.getAsJsonArray("actions");
+        actions.remove(1);
+        if(WrapUp.question(event,"blocked")==null) throw new AssertionError();
+        actions.get(0).getAsJsonObject().addProperty("action","merge");
+        if(WrapUp.question(event,"all")!=null) throw new AssertionError();
+        actions.get(0).getAsJsonObject().remove("action");
+        input.addProperty("steps",true);
+        if(WrapUp.question(event,"all")!=null) throw new AssertionError();
+        input.remove("steps");
+        input.addProperty("ask","Which password?");
+        if(WrapUp.question(event,"all")!=null) throw new AssertionError();
+        var pending=new WrapUp.Pending("first");
+        WrapUp.active.put("a",pending);
+        for(String session:List.of("b","a")){
+            var prompt=new com.google.gson.JsonObject();
+            prompt.addProperty("hook_event_name","UserPromptSubmit");
+            prompt.addProperty("session_id",session);
+            prompt.addProperty("prompt","<task-notification>report");
+            WrapUp.run(prompt.toString(),null,null);
+            if(pending.withdrawn().isDone()) throw new AssertionError();
+            prompt.addProperty("prompt","new message");
+            WrapUp.run(prompt.toString(),null,null);
+            if(pending.withdrawn().isDone()!=session.equals("a")) throw new AssertionError();
+        }
+        var hooks=new com.google.gson.JsonObject();
+        if(!Setup.background(hooks,Setup.launcher()+" --wrap") || Setup.background(hooks,Setup.launcher()+" --wrap")
+            || !Setup.background(hooks,null) || !hooks.isEmpty()) throw new AssertionError();
     }
     static String answer(Hook.Request request,String action) {
         return com.google.gson.JsonParser.parseString(request.decision(action)).getAsJsonObject()

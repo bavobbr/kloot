@@ -25,7 +25,7 @@ final class Worker {
         try(channel) {
             var in=new DataInputStream(Channels.newInputStream(channel));
             int n=in.readInt();
-            if(n<1 || n>1048576) return;
+            if(n<1 || n>1048576+5) return;
             byte[] data=in.readNBytes(n);
             if(data.length!=n) return;
             String json=new String(data,UTF_8);
@@ -33,9 +33,12 @@ final class Worker {
             if(json.equals("STATUS")){
                 result="pid="+ProcessHandle.current().pid()+" warmup="+state+
                     " lookups="+relay.lookups+" sent="+relay.sends+" lastReadyMs="+relay.readyMs+
-                    " errors="+failures+"\n";
+                    " wrapPending="+WrapUp.active.size()+" errors="+failures+"\n";
             } else {
-                try {result=Hook.run(json,relay);}
+                try {
+                    if (json.startsWith("WRAP\n")) result=WrapUp.run(json.substring(5),relay,channel);
+                    else result=Hook.run(json,relay);
+                }
                 catch(FileAlreadyExistsException duplicate){ /* another request owns the marker */ }
                 catch(Exception e){failures.incrementAndGet();}
             }

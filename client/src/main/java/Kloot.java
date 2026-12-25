@@ -21,6 +21,8 @@ public class Kloot {
                     }
                 }
                 case "--service" -> Worker.serve();
+                case "--install-java-service" -> Setup.switchHooks(true,true);
+                case "--ipc","--ipc-wrap","--ipc-status" -> LocalClient.run(mode);
                 case "--pair" -> Setup.pair(args);
                 case "--install" -> Setup.install();
                 case "--install-service" -> Setup.switchHooks(true);
@@ -35,7 +37,7 @@ public class Kloot {
                 default -> throw new IllegalArgumentException("Expected --pair, --install, --self-test, --hook or --test");
             }
         } catch (Exception ex) {
-            if (!mode.equals("--hook")) {
+            if (!mode.equals("--hook") && !mode.equals("--ipc") && !mode.equals("--ipc-wrap")) {
                 System.err.println("Kloot: "+ex.getClass().getSimpleName()+" "+(ex instanceof java.io.IOException ||
                     ex instanceof IllegalArgumentException ? ex.getMessage() : "Check enrollment, network and gcloud login"));
                 System.exit(1);

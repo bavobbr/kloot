@@ -1,4 +1,4 @@
-param([string]$Device,[string]$Name=$env:COMPUTERNAME,[string]$Project,[switch]$Check,[switch]$Service)
+param([string]$Device,[string]$Name=$env:COMPUTERNAME,[string]$Project,[switch]$Check,[switch]$Service,[switch]$JavaClient)
 $ErrorActionPreference='Stop'
 $dir="$env:LOCALAPPDATA\Android\Kloot"
 $bin="$env:LOCALAPPDATA\Android\jdk-21\bin\java.exe"
@@ -25,6 +25,7 @@ Copy-Item "$PSScriptRoot\lib","$PSScriptRoot\kloot.jar" "$dir\app" -Recurse -For
 & $bin -jar "$dir\app\kloot.jar" --install
 if ($LASTEXITCODE) { throw 'Hook installation failed' }
 if ($Service) {
-    & "$PSScriptRoot\service\start.ps1"
-    Invoke-KlootClient --install-service
+    & "$PSScriptRoot\service\start.ps1" -JavaClient:$JavaClient
+    if ($JavaClient) { Invoke-KlootClient --install-java-service }
+    else { Invoke-KlootClient --install-service }
 }

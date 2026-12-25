@@ -142,12 +142,17 @@ final class CloudRelay implements AutoCloseable {
     }
 
     String send(String message, Path marker, String id, boolean command) throws Exception {
+        return send(message,marker,id,command,null);
+    }
+
+    String send(String message, Path marker, String id, boolean command, CompletableFuture<Void> withdrawn) throws Exception {
         Duration timeout = Timeouts.read(Timeouts.FILE, command);
         long start=System.nanoTime();
         String token = watchToken();
         var db = database();
             var ready = new CompletableFuture<Void>();
             var answer = new CompletableFuture<String>();
+            if (withdrawn!=null) withdrawn.thenRun(()->answer.complete("defer"));
             var deadline = new java.util.concurrent.atomic.AtomicLong();
             var doc = db.document(root+"/replies/"+id);
             var listener = doc.addSnapshotListener((snapshot,error) -> {
@@ -189,7 +194,7 @@ final class CloudRelay implements AutoCloseable {
                 long expires = System.currentTimeMillis()+timeout.toMillis();
                 deadline.set(expires);
                 readyMs.set(TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start));
-                push(message, token, id, expires, timeout);
+                push(message, token, id, expires, timeout, withdrawn!=null);
                 sends.incrementAndGet();
                 String result = answer.get(Math.max(0,expires-System.currentTimeMillis()),TimeUnit.MILLISECONDS);
                 return System.currentTimeMillis() < expires ? result : "timeout";
@@ -203,9 +208,9 @@ final class CloudRelay implements AutoCloseable {
             }
     }
 
-    private void push(String message, String token, String id, long expires, Duration timeout) throws Exception {
+    private void push(String message, String token, String id, long expires, Duration timeout, boolean wrap) throws Exception {
         String packet = cipher.seal("question",id+"|"+expires+"|"+message);
-        deliver(token,"kloot",packet,timeout);
+        deliver(token,wrap?"wrapUp":"kloot",packet,timeout);
     }
 
     private void deliver(String token, String field, String packet, Duration timeout) throws Exception {

@@ -8,7 +8,7 @@ Answer Claude Code questions and review Bash or PowerShell commands on a Wear OS
 
 ## Before you install
 
-Kloot handles blocking Claude Code permission prompts for `AskUserQuestion`, `Bash` and `PowerShell`. The user-wide hooks apply across projects. Claude's end-of-turn suggestions, including `wrap_up` buttons, do not trigger Kloot. See [supported requests and limits](docs/KLOOT.md#operation).
+Kloot handles Claude Code permission prompts for `AskUserQuestion`, `Bash` and `PowerShell`. The user-wide hooks apply across projects. Service mode also offers [experimental end-of-turn questions](docs/KLOOT.md#end-of-turn-questions) with in-app review, disabled by default.
 
 Use a trusted computer and watch. The debug build allows an authorized ADB client to read pairing material. Disable debugging after enrollment. The watch decrypts questions locally and puts question text and short answer labels into notifications. Notification listeners can see that content and may invoke quick answers on an unlocked watch. Commands require review inside Kloot. Review the exact command and directory before allowing it.
 

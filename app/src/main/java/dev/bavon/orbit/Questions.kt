@@ -22,6 +22,7 @@ private val Context.manager get() = getSystemService(NotificationManager::class.
 
 // Keep the full set together. Never offer a subset or shorten a label.
 private fun Question.quickChoices(): Map<String, String> {
+    if (data.optBoolean("wrapUp")) return emptyMap()
     if (command || Build.VERSION.SDK_INT < 31 || data.getString("question").length > 120) return emptyMap()
     val options = data.optJSONArray("options") ?: return emptyMap()
     if (options.length() !in 2..3) return emptyMap()
@@ -74,7 +75,11 @@ internal fun showQuestion(ctx: Context, pending: Question) {
         }
         val view = PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE)
         // Never put shell, directory, arguments or project into notification extras.
-        val text = if (pending.command) "Review a command" else pending.data.getString("question")
+        val text = when {
+            pending.command -> "Review a command"
+            pending.data.optBoolean("wrapUp") -> "Review a follow-up question"
+            else -> pending.data.getString("question")
+        }
         val redacted = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_question)
             .setContentTitle("Kloot").setContentText("Review a pending request")

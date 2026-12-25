@@ -369,6 +369,8 @@ Each immutable action identifies a request and choice. A non-exported receiver r
 
 ## 24. Which questions belong on the watch?
 
+**Historical decision.** Entry 26 adds a separate opt-in background route for end-of-turn feedback.
+
 Kloot helps Claude continue an active task when it needs a decision. A button can also suggest a new task after the turn ends. We intentionally leave those suggestions on the computer.
 
 In the Tea/Coffee test, Claude Desktop on Ubuntu called `mcp__ccd_turn__wrap_up`. We observed `PreToolUse`, `PostToolUse` and then `Stop` while the choices were still visible. The click produced a later `UserPromptSubmit`. We saw neither `PermissionRequest` nor `Elicitation` for that prompt. This observation applies to the tested workflow. The production hook filter remains limited to `AskUserQuestion`, `Bash` and `PowerShell`.
@@ -376,6 +378,14 @@ In the Tea/Coffee test, Claude Desktop on Ubuntu called `mcp__ccd_turn__wrap_up`
 ## 25. Screenshot protection on the watch
 
 The watch sets Android's `FLAG_SECURE` before displaying Kloot unless the wearer has enabled **Allow screenshots** in [Settings](KLOOT.md#screenshots-on-the-watch). The preference is local to the watch and applies to the whole app, including command review. Changing it updates the active window immediately. It has no effect on notification content, Firebase messages or the lock check for replies.
+
+## 26. End-of-turn questions revisited
+
+**Experimental, service mode only.** A Desktop test confirmed the observation in entry 24. A wrap-up finishes before a button is clicked. An asynchronous PostToolUse hook with asyncRewake can nevertheless wake the idle WSL session by returning exit 2 with feedback. Desktop acknowledged the simulated Coffee selection and left its original buttons visible. A second desktop click can still submit a new message.
+
+The worker holds one pending follow-up per session, identified by tool use and a fresh random delivery ID. UserPromptSubmit withdraws it on ordinary input. A newer wrap-up replaces it. The watch receives a separate FCM field so older versions ignore the alert. The notification hides all options. Only an unlocked in-app selection can produce feedback, never a permission decision. The worker arbitrates cancellation locally, but async delivery cannot guarantee ordering against Desktop. See [configuration and limits](KLOOT.md#end-of-turn-questions).
+
+**Live checks.** A watch selection reached the Ubuntu Desktop session, which acknowledged Tea. In a separate Ubuntu session a desktop answer cleared the watch alert. The Windows Java socket client returned the selected Cake label and description on stderr with code 2 in a standalone simulation. Desktop wake-up on native Windows remains unverified. The Java transport adds a JVM launch per event on Windows hosts that cannot run the native launcher. Firebase clients continue to live in the worker.
 
 ## Where to look in the code
 
@@ -388,6 +398,7 @@ The watch sets Android's `FLAG_SECURE` before displaying Kloot unless the wearer
 | How does the watch route simultaneous requests? | [CloudMessages.kt](../app/src/main/java/dev/bavon/orbit/CloudMessages.kt) |
 | What can be tapped directly? | [Questions.kt](../app/src/main/java/dev/bavon/orbit/Questions.kt) and [MainActivity.kt](../app/src/main/java/dev/bavon/orbit/MainActivity.kt) |
 | How are messages protected and writes restricted? | [CloudEnvelope.java](../shared/src/main/java/dev/bavon/orbit/CloudEnvelope.java) and [firestore.rules](../firebase/firestore.rules) |
+| How are follow-ups handled? | [WrapUp.java](../client/src/main/java/WrapUp.java) and [LocalClient.java](../client/src/main/java/LocalClient.java) |
 | Which offline checks can we repeat? | [CloudTest.java](../client/src/main/java/CloudTest.java) and [setup guide](KLOOT.md) |
 
 ## Template for the next entry
